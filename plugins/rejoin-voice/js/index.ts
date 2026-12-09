@@ -3,6 +3,7 @@ import * as fluxCommon from '@valenced/discord/common/flux'
 import { onFluxEventDispatched, Stores } from '@valenced/discord/flux'
 import { getModules, lookupModule } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
+import { addLog, flushLog, loadLog, setPersist } from './logs'
 import SettingsComponent from './settings'
 import {
 	DefaultSettings,
@@ -106,9 +107,13 @@ export default plugin<{ jsonStorage: Settings }>({
 		default: DefaultSettings,
 	},
 	start({ cleanup, jsonStorage, plugin: self }) {
+		const fail = (e: unknown) => {
+			addLog('error', 'Error', e instanceof Error ? e.message : String(e))
+			self.reportError(e)
+		}
 		const read = (): Settings => ({ ...DefaultSettings, ...jsonStorage.cache })
 		const write = (value: Partial<Settings>) =>
-			jsonStorage.set(value).catch(e => self.reportError(e))
+			jsonStorage.set(value).catch(e => fail(e))
 
 		let voiceActions: VoiceActions | undefined
 
@@ -127,13 +132,59 @@ export default plugin<{ jsonStorage: Settings }>({
 		let leaveTimer: ReturnType<typeof setTimeout> | undefined
 		// Selects we send ourselves are not the user leaving.
 		let ownSelectUntil = 0
+		let lastRtc: boolean | null | undefined
+		let lastMine: string | null | undefined
 
-		const log = (...args: unknown[]) => console.log('[rejoin-voice]', ...args)
+		const trace = (
+			level: 'info' | 'ok' | 'warn' | 'error',
+			text: string,
+			detail?: string,
+		) => {
+			addLog(level, text, detail)
+			console.log('[rejoin-voice]', text, detail ?? '')
+		}
+		const name = (id: string | null | undefined) => {
+			if (!id) return 'none'
+			try {
+				const channel = channels().getChannel(id)
+				return channel?.name ? `${channel.name} (${id})` : id
+			} catch {
+				return id
+			}
+		}
+		// One line with everything that decides whether a join can work.
+		const snapshot = () => {
+			let server: string | null = null
+			try {
+				server = serverChannelId()
+			} catch {}
+			return [
+				`local voice: ${name(selected().getVoiceChannelId())}`,
+				`server voice: ${name(server)}`,
+				`rtc: ${rtcConnected() ?? 'unknown'}`,
+				`voice actions: ${voiceActions ? 'found' : 'missing'}`,
+				`gateway: ${gatewaySocket() ? 'ok' : 'missing'}`,
+				`tries: ${tries}`,
+			].join(', ')
+		}
 
 		const join = (channelId: string | null) => {
 			ownSelectUntil = Date.now() + 3000
-			if (voiceActions) return voiceActions.selectVoiceChannel(channelId)
-			log('voice module missing, dispatching VOICE_CHANNEL_SELECT')
+			if (voiceActions) {
+				trace(
+					'info',
+					channelId ? 'Join via voice actions' : 'Leave via voice actions',
+					name(channelId),
+				)
+				return voiceActions.selectVoiceChannel(channelId)
+			}
+			trace(
+				'warn',
+				channelId
+					? 'Join via Flux dispatch (voice actions missing)'
+					: 'Leave via Flux dispatch (voice actions missing)',
+				`VOICE_CHANNEL_SELECT -> ${name(channelId)}`,
+			)
 			dispatchSelect(channelId)
 		}
 
@@ -177,18 +228,33 @@ export default plugin<{ jsonStorage: Settings }>({
 		// server is ever handed out. Leave first, then join, so the server sees
 		// a real change.
 		const forceJoin = (channelId: string) => {
+			trace(
+				'info',
+				'Forced rejoin: leaving first',
+				`then joining ${name(channelId)} in ${LEAVE_GAP_MS} ms`,
+			)
 			join(null)
 			setTimeout(() => {
 				try {
 					// The user may have joined something else meanwhile.
-					if (selected().getVoiceChannelId()) return
+					if (selected().getVoiceChannelId()) {
+						trace(
+							'warn',
+							'Forced rejoin skipped',
+							`already in ${name(selected().getVoiceChannelId())}`,
+						)
+						return
+					}
 					join(channelId)
 					// A store join alone may not reach the server after a reload,
 					// so also tell the gateway on every other try.
-					if (tries % 2 === 0 && gatewayJoin(channelId))
-						log('gateway voiceStateUpdate sent', channelId)
+					if (tries % 2 === 0) {
+						if (gatewayJoin(channelId))
+							trace('info', 'Gateway voiceStateUpdate sent', name(channelId))
+						else trace('warn', 'Gateway voiceStateUpdate not available')
+					}
 				} catch (e) {
-					self.reportError(e)
+					fail(e)
 				}
 			}, LEAVE_GAP_MS)
 		}
@@ -197,6 +263,14 @@ export default plugin<{ jsonStorage: Settings }>({
 			text: string,
 			variant: 'default' | 'success' | 'critical' = 'default',
 		) => {
+			addLog(
+				variant === 'success'
+					? 'ok'
+					: variant === 'critical'
+						? 'error'
+						: 'info',
+				text,
+			)
 			if (!read().debug) return
 			try {
 				ToastActionCreators.open(`rejoin-voice-${Date.now()}`, {
@@ -204,7 +278,7 @@ export default plugin<{ jsonStorage: Settings }>({
 					variant,
 				})
 			} catch (e) {
-				self.reportError(e)
+				fail(e)
 			}
 		}
 		const setReason = (next: string) => {
@@ -219,9 +293,14 @@ export default plugin<{ jsonStorage: Settings }>({
 			const s = read()
 			if (s.channelId === channelId && Date.now() - s.lastSeen < REMEMBER_MS)
 				return
+			if (s.channelId !== channelId)
+				trace('info', 'Remembered voice channel', name(channelId))
 			write({ channelId, lastSeen: Date.now() })
 		}
-		const forget = () => write({ channelId: '', lastSeen: 0 })
+		const forget = () => {
+			trace('info', 'Forgot voice channel', 'you left it yourself')
+			return write({ channelId: '', lastSeen: 0 })
+		}
 
 		// What the server thinks: after a reload it keeps you in the channel for
 		// a while, even though this session is not connected.
@@ -252,12 +331,21 @@ export default plugin<{ jsonStorage: Settings }>({
 			try {
 				server = serverChannelId()
 			} catch {}
-			log('start', {
-				armed: restoring,
-				saved: saved.channelId || null,
-				age: saved.lastSeen ? Date.now() - saved.lastSeen : null,
-				server,
-			})
+			loadLog(saved.log)
+			setPersist(entries => write({ log: entries }))
+			trace(
+				'info',
+				'Session started',
+				[
+					`plugin ${saved.enabled ? 'enabled' : 'disabled'}`,
+					`saved channel: ${saved.channelId ? name(saved.channelId) : 'none'}`,
+					saved.lastSeen
+						? `saved ${Math.round((Date.now() - saved.lastSeen) / 1000)}s ago`
+						: 'never saved',
+					`server voice: ${name(server)}`,
+					`restore ${restoring ? 'armed' : 'not armed'}`,
+				].join(', '),
+			)
 			note(
 				restoring
 					? `armed: saved ${Math.round((Date.now() - saved.lastSeen) / 1000)}s ago, server ${server ? 'sees you in voice' : 'sees nothing'}`
@@ -272,18 +360,19 @@ export default plugin<{ jsonStorage: Settings }>({
 				try {
 					server = serverChannelId()
 				} catch {}
+				trace('info', 'State after 8s', `${snapshot()}, last reason: ${reason}`)
 				note(
 					`${reason} | tries ${tries} | voice ${selected().getVoiceChannelId() ? 'y' : 'n'} srv ${server ? 'y' : 'n'} rtc ${rtcConnected() ?? '?'} act ${voiceActions ? 'y' : 'n'} gw ${gatewaySocket() ? 'y' : 'n'} api ${api === 'function' ? 'y' : 'n'}`,
 				)
 			} catch (e) {
-				self.reportError(e)
+				fail(e)
 			}
 		}
 		if (jsonStorage.loaded) arm()
 		else
 			jsonStorage
 				.get()
-				.catch(e => self.reportError(e))
+				.catch(e => fail(e))
 				.then(arm)
 
 		const restoreTimer = setInterval(() => {
@@ -303,10 +392,21 @@ export default plugin<{ jsonStorage: Settings }>({
 					// The store can say "joined" while RTC never connected, so the
 					// connection itself has to hold, not just the selected channel.
 					const rtc = rtcConnected()
-					if (!joinedAt) joinedAt = Date.now()
+					if (rtc !== lastRtc) {
+						trace('info', `RTC ${String(rtc)}`, snapshot())
+						lastRtc = rtc
+					}
+					if (!joinedAt) {
+						joinedAt = Date.now()
+						trace('info', 'Joined locally', name(current))
+					}
 					if (rtc === false) {
 						if (Date.now() - joinedAt >= STUCK_MS) {
-							log('stuck connecting, rejoining', current)
+							trace(
+								'warn',
+								`Stuck connecting for ${Math.round(STUCK_MS / 1000)}s`,
+								snapshot(),
+							)
 							setReason('stuck connecting, rejoining')
 							joinedAt = 0
 							wanted = current
@@ -317,14 +417,14 @@ export default plugin<{ jsonStorage: Settings }>({
 								try {
 									join(wanted)
 								} catch (e) {
-									self.reportError(e)
+									fail(e)
 								}
 							}, LEAVE_GAP_MS)
 						}
 						return
 					}
 					if (Date.now() - joinedAt < STABLE_MS) return
-					log('rejoined', current, { rtc })
+					trace('ok', 'Rejoined and stable', `${name(current)}, ${snapshot()}`)
 					if (attempted) note('rejoined your voice channel', 'success')
 					restoring = false
 					return clearInterval(restoreTimer)
@@ -333,11 +433,12 @@ export default plugin<{ jsonStorage: Settings }>({
 				if (joinedAt) {
 					joinedAt = 0
 					lastAttempt = 0
+					trace('warn', 'Join dropped', snapshot())
 					setReason('join dropped, retrying')
 				}
 
 				if (++tries > RESTORE_TRIES) {
-					log('gave up', { attempted, reason })
+					trace('error', 'Gave up', `${snapshot()}, last reason: ${reason}`)
 					ToastActionCreators.open(`rejoin-voice-${Date.now()}`, {
 						text: `Rejoin Voice: could not rejoin (${reason})`,
 						variant: 'critical',
@@ -357,8 +458,15 @@ export default plugin<{ jsonStorage: Settings }>({
 				if (!voiceActions) {
 					try {
 						const found = lookupModule(withProps('selectVoiceChannel'))[0]
-						if (found) voiceActions = found as VoiceActions
-					} catch {}
+						if (found) {
+							voiceActions = found as VoiceActions
+							trace('ok', 'Found voice actions module', 'by lookup')
+						} else {
+							trace('warn', 'Voice actions module not found', 'by lookup')
+						}
+					} catch (e) {
+						trace('warn', 'Voice actions lookup failed', String(e))
+					}
 				}
 				if (!isPrivate(channel) && !permissions().can(CONNECT, channel))
 					return void setReason('no permission')
@@ -366,14 +474,19 @@ export default plugin<{ jsonStorage: Settings }>({
 				lastAttempt = Date.now()
 				attempted = true
 				reason = 'join did not connect'
-				log('joining', wanted, `try ${tries}`)
+				const forced = serverChannelId() === wanted || tries > 1
+				trace(
+					'info',
+					`Attempt ${tries}: ${forced ? 'leave + join' : 'plain join'}`,
+					`${name(wanted)}, ${isPrivate(channel) ? 'private call' : 'server channel'}, ${snapshot()}`,
+				)
 				note(`joining (try ${tries})`)
 				// Server already lists us there, or a plain join already failed:
 				// a plain join is ignored, so force a leave+join.
-				if (serverChannelId() === wanted || tries > 1) forceJoin(wanted)
+				if (forced) forceJoin(wanted)
 				else join(wanted)
 			} catch (e) {
-				self.reportError(e)
+				fail(e)
 			}
 		}, 1000)
 
@@ -383,7 +496,7 @@ export default plugin<{ jsonStorage: Settings }>({
 				const mine = selected().getVoiceChannelId()
 				if (mine && read().enabled) remember(mine)
 			} catch (e) {
-				self.reportError(e)
+				fail(e)
 			}
 		}, HEARTBEAT_MS)
 
@@ -394,7 +507,12 @@ export default plugin<{ jsonStorage: Settings }>({
 			() => clearTimeout(reportTimer),
 			getModules(withProps('selectVoiceChannel'), exports => {
 				voiceActions = exports as VoiceActions
+				trace('ok', 'Found voice actions module', 'when it loaded')
 			}),
+			() => {
+				flushLog()
+				setPersist(undefined)
+			},
 			// The user left or switched on purpose: stop pulling them back.
 			onFluxEventDispatched<{ channelId?: string | null }>(
 				'VOICE_CHANNEL_SELECT',
@@ -402,19 +520,19 @@ export default plugin<{ jsonStorage: Settings }>({
 					if (!ready || Date.now() < ownSelectUntil) return payload
 					try {
 						if (!payload.channelId && read().enabled) {
-							log('user left voice, stop restoring')
+							trace('info', 'You left voice', 'stopped restoring')
 							restoring = false
 							clearTimeout(leaveTimer)
 							leaveTimer = setTimeout(() => {
 								try {
 									if (!selected().getVoiceChannelId()) forget()
 								} catch (e) {
-									self.reportError(e)
+									fail(e)
 								}
 							}, 2000)
 						}
 					} catch (e) {
-						self.reportError(e)
+						fail(e)
 					}
 					return payload
 				},
@@ -426,6 +544,16 @@ export default plugin<{ jsonStorage: Settings }>({
 					try {
 						const me = users().getCurrentUser()?.id
 						const mine = (payload.voiceStates ?? []).find(s => s.userId === me)
+						if (mine && (mine.channelId ?? null) !== lastMine) {
+							lastMine = mine.channelId ?? null
+							trace(
+								'info',
+								mine.channelId
+									? 'Server: you are in voice'
+									: 'Server: you left voice',
+								`now ${name(mine.channelId)}, before ${name(mine.oldChannelId)}`,
+							)
+						}
 						if (mine && read().enabled) {
 							if (mine.channelId) remember(mine.channelId)
 							else if (
@@ -439,17 +567,21 @@ export default plugin<{ jsonStorage: Settings }>({
 								leaveTimer = setTimeout(() => {
 									try {
 										if (!restoring && !selected().getVoiceChannelId()) {
-											log('left voice, forgetting channel')
+											trace(
+												'info',
+												'Left voice for good',
+												'forgetting the channel',
+											)
 											forget()
 										}
 									} catch (e) {
-										self.reportError(e)
+										fail(e)
 									}
 								}, LEAVE_CONFIRM_MS)
 							}
 						}
 					} catch (e) {
-						self.reportError(e)
+						fail(e)
 					}
 					return payload
 				},

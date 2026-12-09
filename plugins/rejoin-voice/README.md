@@ -7,6 +7,10 @@ It does not rejoin when you left the channel yourself, or when the last confirma
 
 Turn the plugin off in Valenced, or use the switch in the plugin settings, to stop rejoining.
 
+## Log
+
+The plugin settings have a detailed log, newest first and grouped by session: what was saved, what the server and the local voice state looked like, every join attempt and how it went, RTC changes, and errors. It is kept across reloads (last 200 entries), so after Reload App you can read what the previous run did. Use "Clear log" to empty it.
+
 ## Build
 
 Part of [wanning's plugins](../../README.md): push to `main` and GitHub Actions publishes it to the repository pool.

@@ -1,3 +1,15 @@
+export type LogLevel = 'info' | 'ok' | 'warn' | 'error'
+
+export interface LogEntry {
+	/** When it happened, ms since epoch. */
+	t: number
+	/** Session id: the start time of the run that wrote the entry. */
+	s: number
+	level: LogLevel
+	text: string
+	detail?: string
+}
+
 export interface Settings {
 	enabled: boolean
 	/** Last voice channel seen, empty after you left on your own. */
@@ -6,6 +18,8 @@ export interface Settings {
 	lastSeen: number
 	/** Show small toasts that say what the plugin is doing. */
 	debug: boolean
+	/** Detailed log of what the plugin did, kept across reloads. */
+	log: LogEntry[]
 }
 
 export const DefaultSettings: Settings = {
@@ -13,6 +27,7 @@ export const DefaultSettings: Settings = {
 	channelId: '',
 	lastSeen: 0,
 	debug: false,
+	log: [],
 }
 
 /** A restart later than this after the last confirmation is not a reload. */
