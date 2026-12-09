@@ -6,7 +6,7 @@
     "tapochekqwq.anti-move-deco": {
       "name": "Anti Move Deco",
       "description": "Keeps you in your voice channel: if you get moved or disconnected, you are put back.",
-      "author": "TapochekQwq (https://github.com/TapochekQwq \"GitHub\")",
+      "author": "TapochekQwq <417434667969413120> (https://github.com/TapochekQwq \"GitHub\")",
       "contributors": [
         "Nightcord (AntiMoveDeco, original Vencord plugin)",
         "Claude (https://www.anthropic.com/claude)",
@@ -14,7 +14,7 @@
       ],
       "icon": "VoiceNormalIcon",
       "channels": {
-        "latest": "1.1.0"
+        "latest": "1.1.1"
       },
       "versions": {
         "1.0.0": {
@@ -42,13 +42,26 @@
               "version": "*"
             }
           }
+        },
+        "1.1.1": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.anti-move-deco@1.1.1.zip",
+          "sha256": "622e59c677bdd3909c645a495274634106da0415a8ca8d40270482e4341949fa",
+          "size": 3335,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
         }
       }
     },
     "tapochekqwq.auto-cam-off": {
       "name": "Auto Cam Off",
       "description": "Turns your camera off when a server owner, admin or moderator joins your voice channel.",
-      "author": "TapochekQwq (https://github.com/TapochekQwq \"GitHub\")",
+      "author": "TapochekQwq <417434667969413120> (https://github.com/TapochekQwq \"GitHub\")",
       "contributors": [
         "Kurtzon (https://github.com/kurtzonaudio/auto-cam-off \"Original Vencord plugin\")",
         "Claude (https://www.anthropic.com/claude)",
@@ -56,7 +69,7 @@
       ],
       "icon": "VoiceNormalIcon",
       "channels": {
-        "latest": "1.1.0"
+        "latest": "1.1.1"
       },
       "versions": {
         "1.0.0": {
@@ -84,20 +97,33 @@
               "version": "*"
             }
           }
+        },
+        "1.1.1": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.auto-cam-off@1.1.1.zip",
+          "sha256": "f886465655205a1ee627c37aec8a083b33c2bb4c75b9964097138595215c3cfe",
+          "size": 3735,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
         }
       }
     },
     "tapochekqwq.leash-yourself": {
       "name": "Leash Yourself",
       "description": "Leash yourself to another user and get pulled into their voice channel.",
-      "author": "TapochekQwq (https://github.com/TapochekQwq \"GitHub\")",
+      "author": "TapochekQwq <417434667969413120> (https://github.com/TapochekQwq \"GitHub\")",
       "contributors": [
         "Mr_PanoZzz <1230932285067366400>",
         "Claude (https://www.anthropic.com/claude)"
       ],
       "icon": "VoiceNormalIcon",
       "channels": {
-        "latest": "1.2.0"
+        "latest": "1.2.1"
       },
       "versions": {
         "1.2.0": {
@@ -112,21 +138,47 @@
               "version": "*"
             }
           }
+        },
+        "1.2.1": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.leash-yourself@1.2.1.zip",
+          "sha256": "c5657f25260914343d4ab83002ec3da80562dd6811ba4693707e735077ef49d8",
+          "size": 5142,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
         }
       }
     },
     "tapochekqwq.rejoin-voice": {
       "name": "Rejoin Voice",
       "description": "Puts you back into your voice channel after the app reloads.",
-      "author": "TapochekQwq (https://github.com/TapochekQwq \"GitHub\")",
+      "author": "TapochekQwq <417434667969413120> (https://github.com/TapochekQwq \"GitHub\")",
       "contributors": [
         "Claude (https://www.anthropic.com/claude)"
       ],
       "icon": "VoiceNormalIcon",
       "channels": {
-        "latest": "1.0.9"
+        "latest": "1.0.10"
       },
       "versions": {
+        "1.0.10": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.rejoin-voice@1.0.10.zip",
+          "sha256": "86835cf7b59e43c3586db785bec190205bf3bdad6006fbcdd402f1f59815a685",
+          "size": 2805,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
         "1.0.3": {
           "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.rejoin-voice@1.0.3.zip",
           "sha256": "96366bf6e8104c8320de6e727f91c4998448b0b758d80eae9adceeaa2c73efa0",
