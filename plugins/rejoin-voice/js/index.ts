@@ -137,6 +137,41 @@ export default plugin<{ jsonStorage: Settings }>({
 			dispatchSelect(channelId)
 		}
 
+		// Last resort: ask the gateway for the voice state directly.
+		const gatewaySocket = () => {
+			try {
+				const store = (Stores as unknown as Record<string, unknown>)
+					.GatewayConnectionStore as
+					| {
+							getSocket?(): { voiceStateUpdate?(p: object): void } | undefined
+					  }
+					| undefined
+				const socket = store?.getSocket?.()
+				return typeof socket?.voiceStateUpdate === 'function' ? socket : null
+			} catch {
+				return null
+			}
+		}
+		const gatewayJoin = (channelId: string | null) => {
+			const socket = gatewaySocket()
+			if (!socket) return false
+			const channel = channelId ? channels().getChannel(channelId) : undefined
+			const engine = Stores.MediaEngineStore as unknown as
+				| { isSelfMute?(): boolean; isSelfDeaf?(): boolean }
+				| undefined
+			ownSelectUntil = Date.now() + 3000
+			socket.voiceStateUpdate?.({
+				guildId:
+					(channel as unknown as { guild_id?: string | null } | undefined)
+						?.guild_id ?? null,
+				channelId,
+				selfMute: engine?.isSelfMute?.() ?? false,
+				selfDeaf: engine?.isSelfDeaf?.() ?? false,
+				selfVideo: false,
+			})
+			return true
+		}
+
 		// After a reload the server still holds the old session in the channel,
 		// so selecting the same channel again is a no-op for it and no voice
 		// server is ever handed out. Leave first, then join, so the server sees
@@ -148,6 +183,10 @@ export default plugin<{ jsonStorage: Settings }>({
 					// The user may have joined something else meanwhile.
 					if (selected().getVoiceChannelId()) return
 					join(channelId)
+					// A store join alone may not reach the server after a reload,
+					// so also tell the gateway on every other try.
+					if (tries % 2 === 0 && gatewayJoin(channelId))
+						log('gateway voiceStateUpdate sent', channelId)
 				} catch (e) {
 					self.reportError(e)
 				}
@@ -234,7 +273,7 @@ export default plugin<{ jsonStorage: Settings }>({
 					server = serverChannelId()
 				} catch {}
 				note(
-					`after 8s: in voice ${selected().getVoiceChannelId() ? 'yes' : 'no'}, server ${server ? 'yes' : 'no'}, api ${api === 'function' ? 'ok' : 'missing'}, rtc ${rtcConnected() ?? 'n/a'}, tries ${tries}, last: ${reason}`,
+					`${reason} | tries ${tries} | voice ${selected().getVoiceChannelId() ? 'y' : 'n'} srv ${server ? 'y' : 'n'} rtc ${rtcConnected() ?? '?'} act ${voiceActions ? 'y' : 'n'} gw ${gatewaySocket() ? 'y' : 'n'} api ${api === 'function' ? 'y' : 'n'}`,
 				)
 			} catch (e) {
 				self.reportError(e)
