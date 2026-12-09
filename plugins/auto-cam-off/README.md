@@ -11,16 +11,21 @@ Port of the Vencord plugin Auto Cam Off by Kurtzon.
 
 ## What it does
 
-- Watches who joins your voice channel, and checks who is already there when you join or when the plugin starts.
-- If that person is the server owner, has Administrator, or has a moderation or management permission, your camera is turned off.
-- Only turns the camera off. It never turns it back on and does not touch your microphone.
+Turns your camera off when one of these is in your voice channel (each one is optional):
+
+- **Staff** (on by default): the server owner, an administrator, or someone with a moderation or management permission. Switch it off in settings with the **Staff** switch or `/camoff-staff`.
+- **Anyone who joins** (off by default): every new person who joins your channel. People already there when you join are not counted. Switch: **Anyone who joins** in settings or `/camoff-anyone`.
+- **Chosen users**: open someone's profile and tap **Turn camera off for this user** (tap again to stop), or use `/camoff-target user:<user>`. This works even when Staff is off and also covers people already in the channel. Works in servers, DMs and group calls.
+
+Only turns the camera off. It never turns it back on and does not touch your microphone.
 
 ## Settings
 
-- Server owner, Administrators, Moderators and managers: which kind of staff counts.
+- Staff, Anyone who joins, Chosen users (tap the row to clear the list).
+- Server owner, Administrators, Moderators and managers: which kind of staff counts (shown while Staff is on).
 - Ignore bots.
 - Show a toast: say why the camera turned off.
-- Ignored users: `/camoff-ignore user:<user>` adds or removes a user. Tap the row in settings to clear the list.
+- Ignored users: `/camoff-ignore user:<user>` adds or removes a user who never triggers Staff or Anyone. A chosen user still counts.
 
 ## Build
 

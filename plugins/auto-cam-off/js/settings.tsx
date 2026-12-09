@@ -21,34 +21,58 @@ export default function SettingsComponent({
 			<TableRowGroup>
 				<TableSwitchRow
 					label="Auto Cam Off"
-					subLabel="Turn your camera off when staff joins your voice channel"
+					subLabel="Turn your camera off automatically when chosen people join your voice channel"
 					value={s.enabled}
 					onValueChange={enabled => storage.set({ enabled })}
 				/>
 			</TableRowGroup>
-			<TableRowGroup title="Who counts as staff">
+			<TableRowGroup title="Turn the camera off for">
 				<TableSwitchRow
-					label="Server owner"
-					value={s.owners}
-					onValueChange={owners => storage.set({ owners })}
+					label="Staff"
+					subLabel="Server owner, administrators and moderators"
+					value={s.staff}
+					onValueChange={staff => storage.set({ staff })}
 				/>
 				<TableSwitchRow
-					label="Administrators"
-					value={s.admins}
-					onValueChange={admins => storage.set({ admins })}
+					label="Anyone who joins"
+					subLabel="Every new person who joins your voice channel"
+					value={s.anyone}
+					onValueChange={anyone => storage.set({ anyone })}
 				/>
-				<TableSwitchRow
-					label="Moderators and managers"
-					subLabel="Kick, ban, manage server, channels, roles, messages and similar"
-					value={s.management}
-					onValueChange={management => storage.set({ management })}
-				/>
-				<TableSwitchRow
-					label="Ignore bots"
-					value={s.ignoreBots}
-					onValueChange={ignoreBots => storage.set({ ignoreBots })}
+				<TableRow
+					label={`Chosen users: ${s.targets.length}`}
+					subLabel="Open a profile and tap Auto Cam Off, or use /camoff-target. Tap to clear the list"
+					arrow={s.targets.length > 0}
+					onPress={() => {
+						if (s.targets.length) storage.set({ targets: [] })
+					}}
 				/>
 			</TableRowGroup>
+			{s.staff && (
+				<TableRowGroup title="Who counts as staff">
+					<TableSwitchRow
+						label="Server owner"
+						value={s.owners}
+						onValueChange={owners => storage.set({ owners })}
+					/>
+					<TableSwitchRow
+						label="Administrators"
+						value={s.admins}
+						onValueChange={admins => storage.set({ admins })}
+					/>
+					<TableSwitchRow
+						label="Moderators and managers"
+						subLabel="Kick, ban, manage server, channels, roles, messages and similar"
+						value={s.management}
+						onValueChange={management => storage.set({ management })}
+					/>
+					<TableSwitchRow
+						label="Ignore bots"
+						value={s.ignoreBots}
+						onValueChange={ignoreBots => storage.set({ ignoreBots })}
+					/>
+				</TableRowGroup>
+			)}
 			<TableRowGroup title="Other">
 				<TableSwitchRow
 					label="Show a toast"

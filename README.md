@@ -9,7 +9,7 @@ This repository is also a plugin repository: every push to `main` builds new plu
 | --- | --- | --- |
 | [Rejoin Voice](plugins/rejoin-voice) | 1.0.10 | Puts you back into your voice channel after the app reloads. |
 | [Leash Yourself](plugins/leash-yourself) | 1.2.1 | Leash yourself to another user and get pulled into their voice channel. Port of the Vencord plugin by Mr_PanoZzz. |
-| [Auto Cam Off](plugins/auto-cam-off) | 1.2.0 | Turns your camera off when a server owner, admin or moderator joins your voice channel. Port of the Vencord plugin by Kurtzon. |
+| [Auto Cam Off](plugins/auto-cam-off) | 1.3.0 | Turns your camera off when staff, anyone, or users you pick join your voice channel. Port of the Vencord plugin by Kurtzon. |
 | [Anti Move Deco](plugins/anti-move-deco) | 1.2.0 | Puts you back into your voice channel if you get moved or disconnected. Port of the Nightcord plugin. |
 
 ## Install

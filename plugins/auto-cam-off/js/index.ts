@@ -4,6 +4,7 @@ import { onFluxEventDispatched, Stores } from '@valenced/discord/flux'
 import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
 import { makeCommand, registerCommands, reply } from './commands'
+import patchProfile from './profile'
 import { registerSheetSwitch } from './sheet'
 import SettingsComponent from './settings'
 import { DefaultSettings } from './shared'
@@ -123,22 +124,50 @@ function turnCameraOff(text: string) {
 		})
 }
 
+const guildOf = (channelId: string) =>
+	store<{
+		getChannel(id: string): { guild_id?: string | null } | undefined
+	}>('ChannelStore')?.getChannel(channelId)?.guild_id ?? undefined
+
+/**
+ * Should this person turn your camera off?
+ * `fresh` is true for someone who just joined, false for someone already there.
+ */
+function triggers(
+	guildId: string | undefined,
+	userId: string,
+	fresh: boolean,
+): boolean {
+	const s = settingsRead()
+	if (userId === me()) return false
+	// A user you picked always counts.
+	if (s.targets.includes(userId)) return true
+	if (s.ignored.includes(userId)) return false
+	const user = store<{ getUser(id: string): User | undefined }>(
+		'UserStore',
+	)?.getUser(userId)
+	if (s.ignoreBots && user?.bot) return false
+	if (fresh && s.anyone) return true
+	return s.staff && guildId !== undefined && isStaff(guildId, userId)
+}
+
 /** Checks everyone who is already in your channel. */
 function checkChannel() {
 	const channelId = myVoiceChannel()
 	if (!channelId || !settingsRead().enabled) return
-	const guildId = store<{
-		getChannel(id: string): { guild_id?: string | null } | undefined
-	}>('ChannelStore')?.getChannel(channelId)?.guild_id
-	if (!guildId) return
+	const guildId = guildOf(channelId)
 
 	const states =
 		store<{
 			getVoiceStatesForChannel(id: string): Record<string, VoiceState>
 		}>('VoiceStateStore')?.getVoiceStatesForChannel(channelId) ?? {}
 	for (const state of Object.values(states)) {
-		if (state.userId === me() || !isStaff(guildId, state.userId)) continue
-		return turnCameraOff('Camera turned off: someone with permissions is here')
+		if (!triggers(guildId, state.userId, false)) continue
+		return turnCameraOff(
+			settingsRead().targets.includes(state.userId)
+				? `Camera turned off: ${nameOf(state.userId)} is here`
+				: 'Camera turned off: someone with permissions is here',
+		)
 	}
 }
 
@@ -147,26 +176,33 @@ function handleUpdates(updates: VoiceState[]) {
 	const mine = me()
 	const channelId = myVoiceChannel()
 	if (!mine || !channelId) return
-	const guildId = store<{
-		getChannel(id: string): { guild_id?: string | null } | undefined
-	}>('ChannelStore')?.getChannel(channelId)?.guild_id
-	if (!guildId) return
+	const guildId = guildOf(channelId)
 
 	for (const { userId, channelId: next, oldChannelId } of updates) {
 		if (next !== channelId || oldChannelId === channelId) continue
 		if (userId === mine) return checkChannel()
-		if (!isStaff(guildId, userId)) continue
-		const name =
-			store<{ getUser(id: string): User | undefined }>('UserStore')?.getUser(
-				userId,
-			)?.username ?? 'someone'
-		return turnCameraOff(`Camera turned off: ${name} joined`)
+		if (!triggers(guildId, userId, true)) continue
+		return turnCameraOff(`Camera turned off: ${nameOf(userId)} joined`)
 	}
 }
 
-const nameOf = (userId: string) =>
-	store<{ getUser(id: string): User | undefined }>('UserStore')?.getUser(userId)
-		?.username ?? userId
+function nameOf(userId: string): string {
+	const user = store<{
+		getUser(id: string): (User & { globalName?: string }) | undefined
+	}>('UserStore')?.getUser(userId)
+	return user?.globalName || user?.username || userId
+}
+
+/** Adds or removes a user from the chosen list; returns true if now chosen. */
+async function toggleTarget(userId: string): Promise<boolean> {
+	const list = settingsRead().targets
+	const chosen = !list.includes(userId)
+	await settingsWrite({
+		targets: chosen ? [...list, userId] : list.filter(id => id !== userId),
+	})
+	if (chosen) checkChannel()
+	return chosen
+}
 
 /** Sets the master switch; used by the voice sheet and the command. */
 function setEnabled(enabled: boolean): boolean {
@@ -181,6 +217,33 @@ const toggleEnabled = () => setEnabled(!settingsRead().enabled)
 const commands: Command[] = [
 	makeCommand('autocamoff', 'Turn Auto Cam Off on or off', (_args, ctx) => {
 		reply(ctx, toggleEnabled() ? 'Auto Cam Off is on.' : 'Auto Cam Off is off.')
+	}),
+	makeCommand(
+		'camoff-target',
+		'Add or remove a user the camera turns off for',
+		(args, ctx) => {
+			const userId = args.find(arg => arg.name === 'user')?.value
+			if (!userId) return reply(ctx, 'Pick a user.')
+			toggleTarget(userId).then(chosen =>
+				reply(
+					ctx,
+					chosen
+						? `Camera will turn off for ${nameOf(userId)}.`
+						: `${nameOf(userId)} removed from the list.`,
+				),
+			)
+		},
+		{ name: 'user', description: 'The user to add or remove' },
+	),
+	makeCommand('camoff-anyone', 'Turn off the camera for anyone who joins', (_args, ctx) => {
+		const anyone = !settingsRead().anyone
+		settingsWrite({ anyone })
+		reply(ctx, anyone ? 'Camera turns off for anyone who joins.' : 'Anyone mode is off.')
+	}),
+	makeCommand('camoff-staff', 'Turn off the camera for staff who join', (_args, ctx) => {
+		const staff = !settingsRead().staff
+		settingsWrite({ staff })
+		reply(ctx, staff ? 'Staff check is on.' : 'Staff check is off.')
 	}),
 	makeCommand(
 		'camoff-ignore',
@@ -234,7 +297,7 @@ export default plugin<{ jsonStorage: Settings }>({
 					isActive: s => s.enabled,
 					icons: ['VideoSlashIcon', 'VideoIcon', 'EyeIcon'],
 					label: 'Auto Cam Off',
-					subLabel: 'Turns your camera off when staff joins your channel',
+					subLabel: 'Turns your camera off when staff, anyone or chosen users join',
 					onChange: value => {
 						const on = setEnabled(value)
 						ToastActionCreators.open('AUTO_CAM_OFF', {
@@ -245,6 +308,13 @@ export default plugin<{ jsonStorage: Settings }>({
 				},
 				e => self.reportError(e),
 			),
+			patchProfile({
+				isTarget: userId => settingsRead().targets.includes(userId),
+				toggle: toggleTarget,
+				nameOf,
+				me,
+				reportError: e => self.reportError(e),
+			}),
 			...registerCommands(commands),
 			getModules(withProps('setVideoEnabled'), exports => {
 				videoActions = exports as typeof videoActions
