@@ -1,6 +1,7 @@
 import Page from '@valenced/components/Page'
 import { Design } from '@valenced/discord/design'
 import { useSyncExternalStore } from 'react'
+import { ScrollView } from 'react-native'
 import {
 	clearLog,
 	formatTime,
@@ -45,60 +46,66 @@ export default function SettingsComponent({
 	const current = sessionId()
 
 	return (
-		<Page>
-			<TableRowGroup>
-				<TableSwitchRow
-					label="Rejoin after reload"
-					subLabel="Join your last voice channel again after the app restarts"
-					value={enabled}
-					onValueChange={enabled => storage.set({ enabled })}
-				/>
-				<TableSwitchRow
-					label="Show debug toasts"
-					subLabel="Small messages that say what Rejoin Voice is doing"
-					value={debug}
-					onValueChange={debug => storage.set({ debug })}
-				/>
-			</TableRowGroup>
-			<TableRowGroup title="Log">
-				<TableRow
-					label={
-						entries.length
-							? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`
-							: 'Nothing logged yet'
-					}
-					subLabel="Newest first. Kept across reloads, the last 200 entries."
-				/>
-				<TableRow
-					label="Clear log"
-					arrow
-					onPress={() => {
-						clearLog()
-					}}
-				/>
-			</TableRowGroup>
-			{groups.map(group => (
-				<TableRowGroup
-					key={group.id}
-					title={
-						group.id === current
-							? `This session, started ${formatTime(group.id)}`
-							: `Earlier session, ${formatTime(group.id, true)}`
-					}
-				>
-					{group.entries.map((entry, i) => (
-						<TableRow
-							key={`${entry.t}-${i}`}
-							label={`${MARK[entry.level] ?? MARK.info} ${entry.text}`}
-							subLabel={
-								entry.detail
-									? `${formatTime(entry.t)}\n${entry.detail}`
-									: formatTime(entry.t)
-							}
-						/>
-					))}
+		<ScrollView
+			style={{ flex: 1 }}
+			contentContainerStyle={{ paddingBottom: 32 }}
+			keyboardShouldPersistTaps="handled"
+		>
+			<Page>
+				<TableRowGroup>
+					<TableSwitchRow
+						label="Rejoin after reload"
+						subLabel="Join your last voice channel again after the app restarts"
+						value={enabled}
+						onValueChange={enabled => storage.set({ enabled })}
+					/>
+					<TableSwitchRow
+						label="Show debug toasts"
+						subLabel="Small messages that say what Rejoin Voice is doing"
+						value={debug}
+						onValueChange={debug => storage.set({ debug })}
+					/>
 				</TableRowGroup>
-			))}
-		</Page>
+				<TableRowGroup title="Log">
+					<TableRow
+						label={
+							entries.length
+								? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`
+								: 'Nothing logged yet'
+						}
+						subLabel="Newest first. Kept across reloads, the last 200 entries."
+					/>
+					<TableRow
+						label="Clear log"
+						arrow
+						onPress={() => {
+							clearLog()
+						}}
+					/>
+				</TableRowGroup>
+				{groups.map(group => (
+					<TableRowGroup
+						key={group.id}
+						title={
+							group.id === current
+								? `This session, started ${formatTime(group.id)}`
+								: `Earlier session, ${formatTime(group.id, true)}`
+						}
+					>
+						{group.entries.map((entry, i) => (
+							<TableRow
+								key={`${entry.t}-${i}`}
+								label={`${MARK[entry.level] ?? MARK.info} ${entry.text}`}
+								subLabel={
+									entry.detail
+										? `${formatTime(entry.t)}\n${entry.detail}`
+										: formatTime(entry.t)
+								}
+							/>
+						))}
+					</TableRowGroup>
+				))}
+			</Page>
+		</ScrollView>
 	)
 }
