@@ -53,3 +53,5 @@ export const STUCK_MS = 6_000
 export const LEAVE_GAP_MS = 700
 /** Stable time when the RTC state is unknown, so only the store can be trusted. */
 export const STABLE_UNKNOWN_MS = 8_000
+/** Null selects this soon after start, while restoring, are Discord's own noise. */
+export const STARTUP_NOISE_MS = 20_000

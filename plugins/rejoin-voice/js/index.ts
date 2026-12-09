@@ -18,6 +18,7 @@ import {
 	SETTLE_MS,
 	STABLE_MS,
 	STABLE_UNKNOWN_MS,
+	STARTUP_NOISE_MS,
 	STUCK_MS,
 } from './shared'
 import type { Settings } from './shared'
@@ -216,8 +217,16 @@ export default plugin<{ jsonStorage: Settings }>({
 		// server is ever handed out. Leave first, then join, so the server sees
 		// a real change.
 		const forceJoin = (channelId: string) => {
-			join(null)
-			gatewayJoin(null)
+			// Leaving through the store blocked the app for ~2s after a reload.
+			// When we are not in voice locally there is nothing to leave there,
+			// so only tell the server.
+			if (!selected().getVoiceChannelId() && gatewaySocket()) {
+				gatewayJoin(null)
+				trace('info', 'Leave (gateway)', 'server only')
+			} else {
+				join(null)
+				gatewayJoin(null)
+			}
 			setTimeout(() => {
 				try {
 					// The user may have joined something else meanwhile.
@@ -306,7 +315,7 @@ export default plugin<{ jsonStorage: Settings }>({
 			setPersist(entries => write({ log: entries }))
 			trace(
 				'info',
-				'Session started',
+				`Session started v${(self as unknown as { manifest?: { version?: string } }).manifest?.version ?? '?'}`,
 				[
 					saved.enabled ? 'on' : 'off',
 					`saved=${saved.channelId ? name(saved.channelId) : 'none'}${saved.lastSeen ? ` (${Math.round((Date.now() - saved.lastSeen) / 1000)}s ago)` : ''}`,
@@ -485,6 +494,16 @@ export default plugin<{ jsonStorage: Settings }>({
 				payload => {
 					if (!ready || Date.now() < ownSelectUntil) return payload
 					try {
+						// Right after a reload Discord drops its own half-made join
+						// with a null select. That is not the user leaving.
+						if (
+							!payload.channelId &&
+							restoring &&
+							Date.now() - armedAt < STARTUP_NOISE_MS
+						) {
+							trace('info', 'Ignored leave', 'startup noise, still restoring')
+							return payload
+						}
 						if (!payload.channelId && read().enabled) {
 							trace('info', 'You left voice', 'stopped restoring')
 							restoring = false
