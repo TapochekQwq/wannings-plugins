@@ -1,0 +1,24 @@
+{
+	"format": 1,
+	"id": "tapochekqwq.voice-isolator",
+	"name": "Voice Isolator",
+	"description": "Hear one or more people clearly in a noisy voice channel: they get louder, everyone else gets quieter.",
+	"author": "TapochekQwq <417434667969413120> (https://github.com/TapochekQwq \"GitHub\")",
+	"contributors": [
+		"Nightcord (VoiceIsolator, original Vencord plugin)",
+		"Claude (https://www.anthropic.com/claude)"
+	],
+	"version": "1.0.0",
+	"icon": "VoiceNormalIcon",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}

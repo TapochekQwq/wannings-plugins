@@ -11,6 +11,8 @@ This repository is also a plugin repository: every push to `main` builds new plu
 | [Leash Yourself](plugins/leash-yourself) | 1.3.0 | Leash yourself to another user and get pulled into their voice channel. Port of the Vencord plugin by Mr_PanoZzz. |
 | [Auto Cam Off](plugins/auto-cam-off) | 1.4.0 | Turns your camera off when staff, anyone, or users you pick join your voice channel. Port of the Vencord plugin by Kurtzon. |
 | [Anti Move Deco](plugins/anti-move-deco) | 1.2.1 | Puts you back into your voice channel if you get moved or disconnected. Port of the Nightcord plugin. |
+| [Voice Isolator](plugins/voice-isolator) | 1.0.0 | Hear chosen people clearly in a noisy voice channel: they get louder, everyone else gets quieter. Port of the Nightcord plugin. |
+| [Staff Detector](plugins/staff-detector) | 1.0.0 | Alerts you when server staff join or leave your voice channel. Port of the plugin by irritably and zFrxncesck1. |
 
 ## Install
 
@@ -29,7 +31,9 @@ The index appears after the first release run finishes and GitHub Pages is switc
 │   ├── rejoin-voice/       # JS-only: manifest.json, tsconfig.json, js/index.ts
 │   ├── leash-yourself/     # JS-only: manifest.json, tsconfig.json, js/index.ts
 │   ├── auto-cam-off/       # JS-only
-│   └── anti-move-deco/     # JS-only
+│   ├── anti-move-deco/     # JS-only
+│   ├── voice-isolator/     # JS-only
+│   └── staff-detector/     # JS-only
 ├── themes/                 # Theme plugins, built and packaged like plugins/
 ├── repo.config.json        # Repository name, description and channel overrides
 └── .github/                # Release, index and validation workflows
@@ -41,7 +45,8 @@ The index appears after the first release run finishes and GitHub Pages is switc
 - [Claude](https://www.anthropic.com/claude) (Anthropic): co-author
 - Mr_PanoZzz: original author of the Vencord plugin that Leash Yourself ports
 - Kurtzon: original author of Auto Cam Off
-- Nightcord: original AntiMoveDeco plugin
+- Nightcord: original AntiMoveDeco and VoiceIsolator plugins
+- irritably and zFrxncesck1: original StaffDetector plugin
 
 ## Development
 

@@ -1,0 +1,25 @@
+{
+	"format": 1,
+	"id": "tapochekqwq.staff-detector",
+	"name": "Staff Detector",
+	"description": "Alerts you when server staff (owner, admins, moderators) join or leave your voice channel.",
+	"author": "TapochekQwq <417434667969413120> (https://github.com/TapochekQwq \"GitHub\")",
+	"contributors": [
+		"irritably, zFrxncesck1 (StaffDetector, original Vencord plugin)",
+		"Claude (https://www.anthropic.com/claude)",
+		"coder.gg (https://github.com/il1ll \"Voice sheet switch, from Fake Mute & Deafen\")"
+	],
+	"version": "1.0.0",
+	"icon": "VoiceNormalIcon",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
