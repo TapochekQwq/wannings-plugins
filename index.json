@@ -1,8 +1,64 @@
 {
   "format": 1,
   "name": "wanning's plugins",
-  "description": "Valenced plugins by wanning: Rejoin Voice and Leash Yourself.",
+  "description": "Valenced plugins by wanning: Rejoin Voice, Leash Yourself, Auto Cam Off and Anti Move Deco.",
   "plugins": {
+    "tapochekqwq.anti-move-deco": {
+      "name": "Anti Move Deco",
+      "description": "Keeps you in your voice channel: if you get moved or disconnected, you are put back.",
+      "author": "TapochekQwq (https://github.com/TapochekQwq \"GitHub\")",
+      "contributors": [
+        "Nightcord (AntiMoveDeco, original Vencord plugin)",
+        "Claude (https://www.anthropic.com/claude)"
+      ],
+      "icon": "VoiceNormalIcon",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.anti-move-deco@1.0.0.zip",
+          "sha256": "8f7be635d20aa586214064bbe503e9c50cbe8b278d67317cf665ac4ab101c8da",
+          "size": 2570,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "tapochekqwq.auto-cam-off": {
+      "name": "Auto Cam Off",
+      "description": "Turns your camera off when a server owner, admin or moderator joins your voice channel.",
+      "author": "TapochekQwq (https://github.com/TapochekQwq \"GitHub\")",
+      "contributors": [
+        "Kurtzon (https://github.com/kurtzonaudio/auto-cam-off \"Original Vencord plugin\")",
+        "Claude (https://www.anthropic.com/claude)"
+      ],
+      "icon": "VoiceNormalIcon",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.auto-cam-off@1.0.0.zip",
+          "sha256": "3b0456e54d6bd0a45cbc3478a449cc4a31ad60af35557aa797185367fd9359af",
+          "size": 2956,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
     "tapochekqwq.leash-yourself": {
       "name": "Leash Yourself",
       "description": "Leash yourself to another user and get pulled into their voice channel.",
@@ -40,7 +96,7 @@
       ],
       "icon": "VoiceNormalIcon",
       "channels": {
-        "latest": "1.0.8"
+        "latest": "1.0.9"
       },
       "versions": {
         "1.0.3": {
@@ -112,6 +168,19 @@
           "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.rejoin-voice@1.0.8.zip",
           "sha256": "72a346f245b61cba409d407af25b8acac313797a826cee1bbb53fb9bd82da8a7",
           "size": 2715,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.0.9": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.rejoin-voice@1.0.9.zip",
+          "sha256": "e805dc71aabfb3081af45a357036da2c00ab7f1885ac866f340d7880d336d1fd",
+          "size": 2777,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
