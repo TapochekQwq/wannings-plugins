@@ -12,7 +12,7 @@ Port of the AntiMoveDeco plugin from Nightcord.
 ## What it does
 
 - If another person moves you to a different channel or disconnects you, you are put back after half a second.
-- If you leave or switch channels yourself, that is your choice: leaving turns the protection off, switching moves it to the new channel.
+- If you leave or switch channels yourself (hang-up button or the channel list), the plugin lets you: leaving turns the protection off, switching moves it to the new channel.
 - It gives up and turns itself off if it cannot rejoin (no permission, or five failed tries in a row).
 
 ## Settings

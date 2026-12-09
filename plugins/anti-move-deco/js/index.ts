@@ -3,6 +3,7 @@ import * as fluxCommon from '@valenced/discord/common/flux'
 import { onFluxEventDispatched, Stores } from '@valenced/discord/flux'
 import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
+import { instead } from '@valenced/patcher'
 import { makeCommand, registerCommands, reply } from './commands'
 import { registerSheetSwitch } from './sheet'
 import SettingsComponent from './settings'
@@ -67,6 +68,19 @@ function join(channelId: string) {
 		video: false,
 		stream: false,
 	})
+}
+
+/**
+ * The user acting through Discord's own voice action: the hang-up button, the
+ * channel list. Our own joins are marked with `ownSelectUntil` and skipped.
+ * Leaving turns the protection off, switching to another channel follows.
+ */
+function userSelected(channelId: string | null | undefined) {
+	if (Date.now() < ownSelectUntil || !target) return
+	if (!channelId) {
+		settingsWrite({ enabled: false })
+		release('Anti Move Deco is off, you left')
+	} else target = channelId
 }
 
 function release(text?: string) {
@@ -201,6 +215,16 @@ export default plugin<{ jsonStorage: Settings }>({
 			...registerCommands(commands),
 			getModules(withProps('selectVoiceChannel'), exports => {
 				voiceActions = exports as VoiceActions
+				// Runs before anything is sent, so before any server event.
+				const unpatch = instead(
+					exports as VoiceActions,
+					'selectVoiceChannel',
+					(args, orig) => {
+						safe(() => userSelected(args[0] as string | null | undefined))
+						return orig.apply(exports, args)
+					},
+				)
+				cleanup(unpatch)
 			}),
 			// The user acting: leaving turns protection off, switching follows.
 			onFluxEventDispatched<{ channelId?: string | null }>(
