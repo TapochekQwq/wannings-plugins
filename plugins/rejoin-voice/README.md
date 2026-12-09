@@ -9,7 +9,9 @@ Turn the plugin off in Valenced, or use the switch in the plugin settings, to st
 
 ## Log
 
-The plugin settings have a detailed log, newest first and grouped by session: what was saved, what the server and the local voice state looked like, every join attempt and how it went, RTC changes, and errors. It is kept across reloads (last 200 entries), so after Reload App you can read what the previous run did. Use "Clear log" to empty it.
+The plugin settings have a compact log, newest first and grouped by session: what was saved, what the server and the local voice state looked like, every join attempt and how it went, RTC changes, and errors. It is kept across reloads (last 200 entries), so after Reload App you can read what the previous run did.
+
+"Copy log" puts the whole log on the clipboard as plain text (oldest first) so you can paste it into a chat. "Clear log" empties it.
 
 ## Build
 

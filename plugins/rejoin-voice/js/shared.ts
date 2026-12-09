@@ -40,14 +40,16 @@ export const RESTORE_TRIES = 90
 /** Wait this long after a join attempt before trying again. */
 export const RETRY_GAP_MS = 4_000
 /** Wait after start before the first join, so the gateway can settle. */
-export const SETTLE_MS = 3_000
+export const SETTLE_MS = 2_000
 /** A join counts as done only after staying connected this long. */
-export const STABLE_MS = 8_000
+export const STABLE_MS = 3_000
 /** A disconnect only counts as leaving if it is still true after this. */
 export const LEAVE_CONFIRM_MS = 5_000
 /** A leave seen this soon after start is reload noise, never forget on it. */
 export const FORGET_GRACE_MS = 30_000
 /** The store says joined but RTC is not connected for this long: join again. */
-export const STUCK_MS = 15_000
+export const STUCK_MS = 6_000
 /** Pause between the forced leave and the join that follows it. */
-export const LEAVE_GAP_MS = 1_500
+export const LEAVE_GAP_MS = 700
+/** Stable time when the RTC state is unknown, so only the store can be trusted. */
+export const STABLE_UNKNOWN_MS = 8_000

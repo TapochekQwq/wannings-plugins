@@ -71,3 +71,26 @@ export function formatTime(t: number, withDate = false) {
 		? `${pad(d.getDate())}.${pad(d.getMonth() + 1)} ${time}`
 		: time
 }
+
+const MARK: Record<LogLevel, string> = {
+	info: 'INFO',
+	ok: 'OK',
+	warn: 'WARN',
+	error: 'ERROR',
+}
+
+/** The whole log as plain text, oldest first, for pasting into a chat. */
+export function exportLog(all: LogEntry[] = entries) {
+	const lines: string[] = ['Rejoin Voice log']
+	let current: number | undefined
+	for (const e of all) {
+		if (e.s !== current) {
+			current = e.s
+			lines.push('', `--- session ${formatTime(e.s, true)} ---`)
+		}
+		lines.push(
+			`${formatTime(e.t)} ${MARK[e.level] ?? 'INFO'} ${e.text}${e.detail ? ` | ${e.detail}` : ''}`,
+		)
+	}
+	return lines.join('\n')
+}
