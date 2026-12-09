@@ -1,0 +1,127 @@
+{
+  "format": 1,
+  "name": "wanning's plugins",
+  "description": "Valenced plugins by wanning: Rejoin Voice and Leash Yourself.",
+  "plugins": {
+    "tapochekqwq.leash-yourself": {
+      "name": "Leash Yourself",
+      "description": "Leash yourself to another user and get pulled into their voice channel.",
+      "author": "TapochekQwq (https://github.com/TapochekQwq \"GitHub\")",
+      "contributors": [
+        "Mr_PanoZzz <1230932285067366400>",
+        "Claude (https://www.anthropic.com/claude)"
+      ],
+      "icon": "VoiceNormalIcon",
+      "channels": {
+        "latest": "1.2.0"
+      },
+      "versions": {
+        "1.2.0": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.leash-yourself@1.2.0.zip",
+          "sha256": "13149851c7a62108551f02098d3aa4c72c358d71f8b5ef0d5759f23fb71ddb46",
+          "size": 5124,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "tapochekqwq.rejoin-voice": {
+      "name": "Rejoin Voice",
+      "description": "Puts you back into your voice channel after the app reloads.",
+      "author": "TapochekQwq (https://github.com/TapochekQwq \"GitHub\")",
+      "contributors": [
+        "Claude (https://www.anthropic.com/claude)"
+      ],
+      "icon": "VoiceNormalIcon",
+      "channels": {
+        "latest": "1.0.8"
+      },
+      "versions": {
+        "1.0.3": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.rejoin-voice@1.0.3.zip",
+          "sha256": "96366bf6e8104c8320de6e727f91c4998448b0b758d80eae9adceeaa2c73efa0",
+          "size": 1963,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.0.4": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.rejoin-voice@1.0.4.zip",
+          "sha256": "8e6308fee7bcad5b91c669bde4774ca97690b803bf860a063c5690868e6cbf4f",
+          "size": 2258,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.0.5": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.rejoin-voice@1.0.5.zip",
+          "sha256": "a26860800f75086002012ade4eca4e5483f87cff7f72b5f1ef28bfa30ca99e31",
+          "size": 2353,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.0.6": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.rejoin-voice@1.0.6.zip",
+          "sha256": "76fabde4e8818aea878b78e54e34b331f42995866b0fb619e6e6599a062214e5",
+          "size": 2547,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.0.7": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.rejoin-voice@1.0.7.zip",
+          "sha256": "90bd4291e5cd86b5c8203747d34537cd47c9483ecac16282119ddb376dda5f82",
+          "size": 2700,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.0.8": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.rejoin-voice@1.0.8.zip",
+          "sha256": "72a346f245b61cba409d407af25b8acac313797a826cee1bbb53fb9bd82da8a7",
+          "size": 2715,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    }
+  }
+}
