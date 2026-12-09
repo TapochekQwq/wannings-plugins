@@ -5,6 +5,7 @@ Port of the AntiMoveDeco plugin from Nightcord.
 
 ## On / off
 
+- The lock button after the camera button in the voice panel.
 - Plugin settings in Valenced: the **Anti Move Deco** switch at the top.
 - `/antimove` flips the same switch. You have to be in a voice channel; that channel is the one being protected.
 

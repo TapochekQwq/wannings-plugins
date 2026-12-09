@@ -4,6 +4,7 @@ import { onFluxEventDispatched, Stores } from '@valenced/discord/flux'
 import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
 import { makeCommand, registerCommands, reply } from './commands'
+import { registerPanelButton } from './panel'
 import SettingsComponent from './settings'
 import { DefaultSettings, MAX_FAILS, REJOIN_DELAY_MS, WATCH_MS } from './shared'
 import type { Command } from './commands'
@@ -133,20 +134,23 @@ function watch() {
 	}
 }
 
+/** Flips the switch; used by the panel button and the command. */
+function toggleProtection(): string {
+	const enabled = !settingsRead().enabled
+	if (enabled && !myChannel()) return 'Join a voice channel first.'
+	settingsWrite({ enabled })
+	if (enabled) {
+		target = myChannel() ?? ''
+		fails = 0
+		return 'Anti Move Deco is on for your current channel.'
+	}
+	release()
+	return 'Anti Move Deco is off.'
+}
+
 const commands: Command[] = [
 	makeCommand('antimove', 'Turn Anti Move Deco on or off', (_args, ctx) => {
-		const enabled = !settingsRead().enabled
-		if (enabled && !myChannel())
-			return reply(ctx, 'Join a voice channel first.')
-		settingsWrite({ enabled })
-		if (enabled) {
-			target = myChannel() ?? ''
-			fails = 0
-			reply(ctx, 'Anti Move Deco is on for your current channel.')
-		} else {
-			release()
-			reply(ctx, 'Anti Move Deco is off.')
-		}
+		reply(ctx, toggleProtection())
 	}),
 ]
 
@@ -172,6 +176,24 @@ export default plugin<{ jsonStorage: Settings }>({
 		const watcher = setInterval(() => safe(watch), WATCH_MS)
 
 		cleanup(
+			registerPanelButton(
+				{
+					store: jsonStorage,
+					defaults: DefaultSettings,
+					isActive: s => s.enabled,
+					activeIcons: ['LockIcon'],
+					idleIcons: ['LockUnlockedIcon', 'LockIcon'],
+					label: 'Anti Move Deco',
+					onToggle: () => {
+						const text = toggleProtection()
+						ToastActionCreators.open('ANTI_MOVE_DECO', {
+							text,
+							variant: text.endsWith('first.') ? 'critical' : 'success',
+						})
+					},
+				},
+				e => self.reportError(e),
+			),
 			() => clearInterval(watcher),
 			() => clearTimeout(rejoinTimer),
 			...registerCommands(commands),

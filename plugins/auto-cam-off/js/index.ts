@@ -4,6 +4,7 @@ import { onFluxEventDispatched, Stores } from '@valenced/discord/flux'
 import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
 import { makeCommand, registerCommands, reply } from './commands'
+import { registerPanelButton } from './panel'
 import SettingsComponent from './settings'
 import { DefaultSettings } from './shared'
 import type { Command } from './commands'
@@ -167,12 +168,17 @@ const nameOf = (userId: string) =>
 	store<{ getUser(id: string): User | undefined }>('UserStore')?.getUser(userId)
 		?.username ?? userId
 
+/** Flips the master switch; used by the panel button and the command. */
+function toggleEnabled(): boolean {
+	const enabled = !settingsRead().enabled
+	settingsWrite({ enabled })
+	if (enabled) checkChannel()
+	return enabled
+}
+
 const commands: Command[] = [
 	makeCommand('autocamoff', 'Turn Auto Cam Off on or off', (_args, ctx) => {
-		const enabled = !settingsRead().enabled
-		settingsWrite({ enabled })
-		reply(ctx, enabled ? 'Auto Cam Off is on.' : 'Auto Cam Off is off.')
-		if (enabled) checkChannel()
+		reply(ctx, toggleEnabled() ? 'Auto Cam Off is on.' : 'Auto Cam Off is off.')
 	}),
 	makeCommand(
 		'camoff-ignore',
@@ -219,6 +225,24 @@ export default plugin<{ jsonStorage: Settings }>({
 				.then(first)
 
 		cleanup(
+			registerPanelButton(
+				{
+					store: jsonStorage,
+					defaults: DefaultSettings,
+					isActive: s => s.enabled,
+					activeIcons: ['VideoSlashIcon', 'VideoIcon', 'EyeIcon'],
+					idleIcons: ['VideoIcon', 'EyeIcon'],
+					label: 'Auto Cam Off',
+					onToggle: () => {
+						const on = toggleEnabled()
+						ToastActionCreators.open('AUTO_CAM_OFF', {
+							text: `Auto Cam Off ${on ? 'on' : 'off'}`,
+							variant: on ? 'success' : 'critical',
+						})
+					},
+				},
+				e => self.reportError(e),
+			),
 			...registerCommands(commands),
 			getModules(withProps('setVideoEnabled'), exports => {
 				videoActions = exports as typeof videoActions
