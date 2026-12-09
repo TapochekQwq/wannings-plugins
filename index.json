@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "wanning's plugins",
-  "description": "Valenced plugins by wanning: Rejoin Voice, Leash Yourself, Auto Cam Off and Anti Move Deco.",
+  "description": "Valenced plugins by wanning: Rejoin Voice, Leash Yourself, Auto Cam Off, Anti Move Deco, Voice Isolator and Staff Detector.",
   "plugins": {
     "tapochekqwq.anti-move-deco": {
       "name": "Anti Move Deco",
@@ -254,13 +254,26 @@
       ],
       "icon": "VoiceNormalIcon",
       "channels": {
-        "latest": "1.0.10"
+        "latest": "1.0.11"
       },
       "versions": {
         "1.0.10": {
           "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.rejoin-voice@1.0.10.zip",
           "sha256": "86835cf7b59e43c3586db785bec190205bf3bdad6006fbcdd402f1f59815a685",
           "size": 2805,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.0.11": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.rejoin-voice@1.0.11.zip",
+          "sha256": "cd078a8766a1fb84b020e87e897b70f094ac52ee636ae7672509280155a8cedc",
+          "size": 2828,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
@@ -352,6 +365,63 @@
           "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.rejoin-voice@1.0.9.zip",
           "sha256": "e805dc71aabfb3081af45a357036da2c00ab7f1885ac866f340d7880d336d1fd",
           "size": 2777,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "tapochekqwq.staff-detector": {
+      "name": "Staff Detector",
+      "description": "Alerts you when server staff (owner, admins, moderators) join or leave your voice channel.",
+      "author": "TapochekQwq <417434667969413120> (https://github.com/TapochekQwq \"GitHub\")",
+      "contributors": [
+        "irritably, zFrxncesck1 (StaffDetector, original Vencord plugin)",
+        "Claude (https://www.anthropic.com/claude)",
+        "coder.gg (https://github.com/il1ll \"Voice sheet switch, from Fake Mute & Deafen\")"
+      ],
+      "icon": "VoiceNormalIcon",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.staff-detector@1.0.0.zip",
+          "sha256": "45743debd4e68ad28ca9a3e0be80017ca8be7d5b934ebf9af3bc15007e8929d0",
+          "size": 6578,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "tapochekqwq.voice-isolator": {
+      "name": "Voice Isolator",
+      "description": "Hear one or more people clearly in a noisy voice channel: they get louder, everyone else gets quieter.",
+      "author": "TapochekQwq <417434667969413120> (https://github.com/TapochekQwq \"GitHub\")",
+      "contributors": [
+        "Nightcord (VoiceIsolator, original Vencord plugin)",
+        "Claude (https://www.anthropic.com/claude)"
+      ],
+      "icon": "VoiceNormalIcon",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.voice-isolator@1.0.0.zip",
+          "sha256": "a93c09d6ce89d63f17d64e7df70d76032ebe1f37cb762d82ff662cff2d9cf102",
+          "size": 6053,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
