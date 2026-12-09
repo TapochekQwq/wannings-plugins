@@ -3,7 +3,9 @@
 Leash yourself to another user and get pulled into their voice channel.
 Port of the Vencord plugin Leash Yourself by Mr_PanoZzz.
 
-## Profile
+## Profile and DM
+
+Long-press a direct message in the DM list and tap **Leash yourself to <name>** (or **Unleash from <name>**), the row sits at the bottom of the sheet like "Ignore this DM in logger".
 
 Open a user profile and tap the Leash Yourself card to leash or unleash.
 

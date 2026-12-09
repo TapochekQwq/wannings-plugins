@@ -3,6 +3,7 @@ import { onFluxEventDispatched, Stores } from '@valenced/discord/flux'
 import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
 import { instead } from '@valenced/patcher'
+import { registerDmSheetRow } from './dmsheet'
 import patchProfile from './profile'
 import SettingsComponent from './settings'
 import { DefaultSettings } from './shared'
@@ -373,20 +374,48 @@ export default plugin<{ jsonStorage: Settings }>({
 		readSettings = () => ({ ...DefaultSettings, ...jsonStorage.cache })
 		writeSettings = value => jsonStorage.set(value)
 
+		const toggleLeash = async (userId: string) => {
+			if (readSettings().handlerUserId === userId)
+				await writeSettings({ handlerUserId: '' })
+			else await leash(userId)
+		}
+
 		// The profile hook cannot be verified on modules Discord already rendered.
 		if (self.startedLate) self.requireReload()
 		else
 			cleanup(
 				patchProfile({
 					getHandler: () => readSettings().handlerUserId,
-					toggle: async userId => {
-						if (readSettings().handlerUserId === userId)
-							await writeSettings({ handlerUserId: '' })
-						else await leash(userId)
-					},
+					toggle: toggleLeash,
 					reportError: e => self.reportError(e),
 				}),
 			)
+
+		// A row in the long-press sheet of a DM, like "Ignore this DM in logger".
+		cleanup(
+			registerDmSheetRow({
+				key: 'leash-dm',
+				row: (userId, name) => {
+					if (userId === users().getCurrentUser()?.id) return
+					const leashed = readSettings().handlerUserId === userId
+					return {
+						label: leashed ? `Unleash from ${name}` : `Leash yourself to ${name}`,
+						icons: ['LinkIcon', 'PinIcon'],
+						action: () => {
+							toggleLeash(userId)
+								.then(() =>
+									toast(
+										leashed ? `Unleashed from ${name}` : `Leashed to ${name}`,
+										'default',
+									),
+								)
+								.catch(e => self.reportError(e))
+						},
+					}
+				},
+				reportError: e => self.reportError(e),
+			}),
+		)
 
 		cleanup(
 			getModules(withProps('getBuiltInCommands'), exports => {

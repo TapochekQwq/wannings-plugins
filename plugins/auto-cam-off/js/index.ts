@@ -4,6 +4,7 @@ import { onFluxEventDispatched, Stores } from '@valenced/discord/flux'
 import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
 import { makeCommand, registerCommands, reply } from './commands'
+import { registerDmSheetRow } from './dmsheet'
 import patchProfile from './profile'
 import { registerSheetSwitch } from './sheet'
 import SettingsComponent from './settings'
@@ -313,6 +314,32 @@ export default plugin<{ jsonStorage: Settings }>({
 				toggle: toggleTarget,
 				nameOf,
 				me,
+				reportError: e => self.reportError(e),
+			}),
+			registerDmSheetRow({
+				key: 'camoff-dm',
+				row: (userId, name) => {
+					if (userId === me()) return
+					const chosen = settingsRead().targets.includes(userId)
+					return {
+						label: chosen
+							? `Stop turning camera off for ${name}`
+							: `Turn camera off for ${name}`,
+						icons: ['VideoSlashIcon', 'VideoIcon'],
+						action: () => {
+							toggleTarget(userId)
+								.then(now =>
+									ToastActionCreators.open('AUTO_CAM_OFF_TARGET', {
+										text: now
+											? `Camera will turn off for ${name}`
+											: `${name} removed from Auto Cam Off`,
+										variant: now ? 'success' : 'default',
+									}),
+								)
+								.catch(e => self.reportError(e))
+						},
+					}
+				},
 				reportError: e => self.reportError(e),
 			}),
 			...registerCommands(commands),

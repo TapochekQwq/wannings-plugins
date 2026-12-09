@@ -8,7 +8,7 @@
 		"Mr_PanoZzz <1230932285067366400>",
 		"Claude (https://www.anthropic.com/claude)"
 	],
-	"version": "1.2.1",
+	"version": "1.3.0",
 	"icon": "VoiceNormalIcon",
 	"dependencies": {
 		"valenced.api": {
