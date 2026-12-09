@@ -14,7 +14,7 @@
       ],
       "icon": "VoiceNormalIcon",
       "channels": {
-        "latest": "1.2.1"
+        "latest": "1.2.2"
       },
       "versions": {
         "1.0.0": {
@@ -81,6 +81,19 @@
               "version": "*"
             }
           }
+        },
+        "1.2.2": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.anti-move-deco@1.2.2.zip",
+          "sha256": "4d8c4b74a2fc4f4d1b843e2f53c59d1fcd7cec64446f2814c32c80e67257baa3",
+          "size": 3312,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
         }
       }
     },
@@ -95,7 +108,7 @@
       ],
       "icon": "VoiceNormalIcon",
       "channels": {
-        "latest": "1.4.0"
+        "latest": "1.4.1"
       },
       "versions": {
         "1.0.0": {
@@ -188,6 +201,19 @@
               "version": "*"
             }
           }
+        },
+        "1.4.1": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.auto-cam-off@1.4.1.zip",
+          "sha256": "255a9ebabd0ea9bee5ef2ac58a64f9c043d66937fbb1548193eb1254d620c5e1",
+          "size": 7235,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
         }
       }
     },
@@ -201,7 +227,7 @@
       ],
       "icon": "VoiceNormalIcon",
       "channels": {
-        "latest": "1.3.0"
+        "latest": "1.3.1"
       },
       "versions": {
         "1.2.0": {
@@ -242,6 +268,19 @@
               "version": "*"
             }
           }
+        },
+        "1.3.1": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.leash-yourself@1.3.1.zip",
+          "sha256": "587d6fcbdb54369fa3da19b60edbcd77791ff51e35e901aa426bf13ef15aff1f",
+          "size": 6593,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
         }
       }
     },
@@ -254,7 +293,7 @@
       ],
       "icon": "VoiceNormalIcon",
       "channels": {
-        "latest": "1.1.0"
+        "latest": "1.1.1"
       },
       "versions": {
         "1.0.10": {
@@ -399,6 +438,19 @@
               "version": "*"
             }
           }
+        },
+        "1.1.1": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.rejoin-voice@1.1.1.zip",
+          "sha256": "a86d83cdeeea3f9f7828b0a10b4d84a3fdf15fb61b49ec919e353fdc1d5592c5",
+          "size": 4515,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
         }
       }
     },
@@ -413,13 +465,26 @@
       ],
       "icon": "VoiceNormalIcon",
       "channels": {
-        "latest": "1.0.0"
+        "latest": "1.0.1"
       },
       "versions": {
         "1.0.0": {
           "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.staff-detector@1.0.0.zip",
           "sha256": "45743debd4e68ad28ca9a3e0be80017ca8be7d5b934ebf9af3bc15007e8929d0",
           "size": 6578,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.0.1": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.staff-detector@1.0.1.zip",
+          "sha256": "c6873ae0f4809b07959eea12a8736f0f020f889def6eb08b20b0ab1c4ff67aad",
+          "size": 6662,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
@@ -441,13 +506,26 @@
       ],
       "icon": "VoiceNormalIcon",
       "channels": {
-        "latest": "1.0.0"
+        "latest": "1.0.1"
       },
       "versions": {
         "1.0.0": {
           "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.voice-isolator@1.0.0.zip",
           "sha256": "a93c09d6ce89d63f17d64e7df70d76032ebe1f37cb762d82ff662cff2d9cf102",
           "size": 6053,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.0.1": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.voice-isolator@1.0.1.zip",
+          "sha256": "7af3de0c01d3b167bbba3bd7dfe0bb25b155182fb0dba729d89d1944cea33a4f",
+          "size": 6112,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
