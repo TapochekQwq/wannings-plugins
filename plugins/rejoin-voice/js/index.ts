@@ -1,13 +1,13 @@
 import { ToastActionCreators } from '@valenced/discord/actions'
-import { onFluxEventDispatched, Stores } from '@valenced/discord/flux'
 import * as fluxCommon from '@valenced/discord/common/flux'
+import { onFluxEventDispatched, Stores } from '@valenced/discord/flux'
 import { getModules, lookupModule } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
 import SettingsComponent from './settings'
 import {
 	DefaultSettings,
-	HEARTBEAT_MS,
 	FORGET_GRACE_MS,
+	HEARTBEAT_MS,
 	LEAVE_CONFIRM_MS,
 	LEAVE_GAP_MS,
 	MAX_AGE_MS,

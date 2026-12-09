@@ -86,7 +86,10 @@ export function registerSheetSwitch<S extends object>(
 						Fragment,
 						{ key: (element as ReactElement).key ?? `sheet-${options.label}` },
 						element,
-						createElement(SheetRow, { options, Row: Row as ComponentType<any> }),
+						createElement(SheetRow, {
+							options,
+							Row: Row as ComponentType<any>,
+						}),
 					)
 				}),
 			)

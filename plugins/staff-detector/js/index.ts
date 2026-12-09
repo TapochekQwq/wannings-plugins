@@ -5,9 +5,9 @@ import { withProps } from '@valenced/modules/finders/filters'
 import { Vibration } from 'react-native'
 import { makeCommand, registerCommands, reply } from './commands'
 import patchProfile from './profile'
-import { registerSheetSwitch } from './sheet'
 import SettingsComponent from './settings'
 import { DefaultSettings, PERMISSIONS } from './shared'
+import { registerSheetSwitch } from './sheet'
 import type { Command } from './commands'
 import type { Settings } from './shared'
 
@@ -128,11 +128,7 @@ function playSound(name: string) {
 	} catch {}
 }
 
-function alert(
-	text: string,
-	variant: 'critical' | 'success',
-	joined: boolean,
-) {
+function alert(text: string, variant: 'critical' | 'success', joined: boolean) {
 	const s = readSettings()
 	if (s.toasts)
 		ToastActionCreators.open(`staff-detector-${Date.now()}`, { text, variant })
@@ -210,7 +206,9 @@ function handleUpdates(updates: VoiceState[]) {
 			const remaining = present.size
 			alert(
 				`${nameOf(userId)} left - ${describe(channelId)}${
-					remaining > 0 ? ` - ${remaining} staff remaining` : ' - No staff remaining'
+					remaining > 0
+						? ` - ${remaining} staff remaining`
+						: ' - No staff remaining'
 				}`,
 				'success',
 				false,
@@ -234,7 +232,11 @@ function setEnabled(enabled: boolean): boolean {
 
 /** Adds or removes an id in one of the settings lists; returns true if now listed. */
 async function toggleInList(
-	key: 'trackedUsers' | 'ignoredUsers' | 'serverIncludeIds' | 'serverExcludeIds',
+	key:
+		| 'trackedUsers'
+		| 'ignoredUsers'
+		| 'serverIncludeIds'
+		| 'serverExcludeIds',
 	id: string,
 ): Promise<boolean> {
 	const list = readSettings()[key]
@@ -251,33 +253,41 @@ async function toggleInList(
 const userOption = { name: 'user', description: 'The user' }
 
 const commands: Command[] = [
-	makeCommand('staffdetector', 'Turn Staff Detector on or off', (_args, ctx) => {
-		reply(
-			ctx,
-			setEnabled(!readSettings().enabled)
-				? 'Staff Detector is on.'
-				: 'Staff Detector is off.',
-		)
-	}),
-	makeCommand('staff-here', 'List the staff in your voice channel', (_args, ctx) => {
-		const channelId = myChannel()
-		if (!channelId) return reply(ctx, 'You are not in a voice channel.')
-		const guildId = guildOfChannel(channelId)
-		if (!guildId) return reply(ctx, 'Staff only exist in servers.')
-		const states =
-			store<{
-				getVoiceStatesForChannel(id: string): Record<string, VoiceState>
-			}>('VoiceStateStore')?.getVoiceStatesForChannel(channelId) ?? {}
-		const names = Object.keys(states)
-			.filter(id => id !== me() && shouldFlag(guildId, id))
-			.map(id => nameOf(id))
-		reply(
-			ctx,
-			names.length
-				? `Staff here (${names.length}): ${names.join(', ')}`
-				: 'No staff in your voice channel.',
-		)
-	}),
+	makeCommand(
+		'staffdetector',
+		'Turn Staff Detector on or off',
+		(_args, ctx) => {
+			reply(
+				ctx,
+				setEnabled(!readSettings().enabled)
+					? 'Staff Detector is on.'
+					: 'Staff Detector is off.',
+			)
+		},
+	),
+	makeCommand(
+		'staff-here',
+		'List the staff in your voice channel',
+		(_args, ctx) => {
+			const channelId = myChannel()
+			if (!channelId) return reply(ctx, 'You are not in a voice channel.')
+			const guildId = guildOfChannel(channelId)
+			if (!guildId) return reply(ctx, 'Staff only exist in servers.')
+			const states =
+				store<{
+					getVoiceStatesForChannel(id: string): Record<string, VoiceState>
+				}>('VoiceStateStore')?.getVoiceStatesForChannel(channelId) ?? {}
+			const names = Object.keys(states)
+				.filter(id => id !== me() && shouldFlag(guildId, id))
+				.map(id => nameOf(id))
+			reply(
+				ctx,
+				names.length
+					? `Staff here (${names.length}): ${names.join(', ')}`
+					: 'No staff in your voice channel.',
+			)
+		},
+	),
 	makeCommand(
 		'staff-track',
 		'Always flag a user, even without staff permissions',
@@ -363,7 +373,8 @@ export default plugin<{ jsonStorage: Settings }>({
 				() =>
 					safe(() => {
 						const channelId = myChannel()
-						if (channelId && readSettings().enabled) scanChannel(channelId, true)
+						if (channelId && readSettings().enabled)
+							scanChannel(channelId, true)
 					}),
 				1000,
 			)
@@ -412,11 +423,11 @@ export default plugin<{ jsonStorage: Settings }>({
 			}),
 			...registerCommands(commands),
 			getModules(
-				withProps<{ playSound?: (name: string) => unknown }>(
-					'createSound',
-					'createSoundForPack',
-					'playSound',
-				),
+				withProps<{
+					createSound?: unknown
+					createSoundForPack?: unknown
+					playSound?: (name: string) => unknown
+				}>('createSound', 'createSoundForPack', 'playSound'),
 				module => {
 					sounds = module
 				},

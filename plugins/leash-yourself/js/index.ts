@@ -399,7 +399,9 @@ export default plugin<{ jsonStorage: Settings }>({
 					if (userId === users().getCurrentUser()?.id) return
 					const leashed = readSettings().handlerUserId === userId
 					return {
-						label: leashed ? `Unleash from ${name}` : `Leash yourself to ${name}`,
+						label: leashed
+							? `Unleash from ${name}`
+							: `Leash yourself to ${name}`,
 						icons: ['LinkIcon', 'PinIcon'],
 						action: () => {
 							toggleLeash(userId)

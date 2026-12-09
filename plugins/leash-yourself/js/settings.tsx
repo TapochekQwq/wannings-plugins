@@ -1,6 +1,6 @@
 import Page from '@valenced/components/Page'
-import { Stores } from '@valenced/discord/flux'
 import { Design } from '@valenced/discord/design'
+import { Stores } from '@valenced/discord/flux'
 import { DefaultSettings } from './shared'
 import type { PluginSettingsComponent } from '@valenced/plugins/types'
 import type { ComponentProps } from 'react'

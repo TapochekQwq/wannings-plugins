@@ -66,10 +66,7 @@ function CamCard({ userId, deps }: { userId: string; deps: ProfileDeps }) {
 				}
 				arrow
 				onPress={() => {
-					deps
-						.toggle(userId)
-						.then(setChosen)
-						.catch(deps.reportError)
+					deps.toggle(userId).then(setChosen).catch(deps.reportError)
 				}}
 			/>
 		</TableRowGroup>

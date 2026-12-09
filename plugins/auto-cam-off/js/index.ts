@@ -6,9 +6,9 @@ import { withProps } from '@valenced/modules/finders/filters'
 import { makeCommand, registerCommands, reply } from './commands'
 import { registerDmSheetRow } from './dmsheet'
 import patchProfile from './profile'
-import { registerSheetSwitch } from './sheet'
 import SettingsComponent from './settings'
 import { DefaultSettings } from './shared'
+import { registerSheetSwitch } from './sheet'
 import type { Command } from './commands'
 import type { Settings } from './shared'
 
@@ -236,16 +236,29 @@ const commands: Command[] = [
 		},
 		{ name: 'user', description: 'The user to add or remove' },
 	),
-	makeCommand('camoff-anyone', 'Turn off the camera for anyone who joins', (_args, ctx) => {
-		const anyone = !settingsRead().anyone
-		settingsWrite({ anyone })
-		reply(ctx, anyone ? 'Camera turns off for anyone who joins.' : 'Anyone mode is off.')
-	}),
-	makeCommand('camoff-staff', 'Turn off the camera for staff who join', (_args, ctx) => {
-		const staff = !settingsRead().staff
-		settingsWrite({ staff })
-		reply(ctx, staff ? 'Staff check is on.' : 'Staff check is off.')
-	}),
+	makeCommand(
+		'camoff-anyone',
+		'Turn off the camera for anyone who joins',
+		(_args, ctx) => {
+			const anyone = !settingsRead().anyone
+			settingsWrite({ anyone })
+			reply(
+				ctx,
+				anyone
+					? 'Camera turns off for anyone who joins.'
+					: 'Anyone mode is off.',
+			)
+		},
+	),
+	makeCommand(
+		'camoff-staff',
+		'Turn off the camera for staff who join',
+		(_args, ctx) => {
+			const staff = !settingsRead().staff
+			settingsWrite({ staff })
+			reply(ctx, staff ? 'Staff check is on.' : 'Staff check is off.')
+		},
+	),
 	makeCommand(
 		'camoff-ignore',
 		'Add or remove a user from the Auto Cam Off ignore list',
@@ -298,7 +311,8 @@ export default plugin<{ jsonStorage: Settings }>({
 					isActive: s => s.enabled,
 					icons: ['VideoSlashIcon', 'VideoIcon', 'EyeIcon'],
 					label: 'Auto Cam Off',
-					subLabel: 'Turns your camera off when staff, anyone or chosen users join',
+					subLabel:
+						'Turns your camera off when staff, anyone or chosen users join',
 					onChange: value => {
 						const on = setEnabled(value)
 						ToastActionCreators.open('AUTO_CAM_OFF', {

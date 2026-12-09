@@ -4,9 +4,7 @@
 	"name": "Rejoin Voice",
 	"description": "Puts you back into your voice channel after the app reloads.",
 	"author": "TapochekQwq <417434667969413120> (https://github.com/TapochekQwq \"GitHub\")",
-	"contributors": [
-		"Claude (https://www.anthropic.com/claude)"
-	],
+	"contributors": ["Claude (https://www.anthropic.com/claude)"],
 	"version": "1.0.11",
 	"icon": "VoiceNormalIcon",
 	"dependencies": {

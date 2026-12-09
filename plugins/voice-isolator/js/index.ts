@@ -26,7 +26,10 @@ type User = { username?: string; globalName?: string }
 
 const nameOf = (userId: string) => {
 	const user = (
-		Stores as unknown as Record<string, { getUser(id: string): User | undefined }>
+		Stores as unknown as Record<
+			string,
+			{ getUser(id: string): User | undefined }
+		>
 	).UserStore?.getUser(userId)
 	return user?.globalName || user?.username || userId
 }
@@ -55,11 +58,15 @@ const commands: Command[] = [
 		},
 		{ name: 'user', description: 'The user to isolate or stop isolating' },
 	),
-	makeCommand('isolate-stop', 'Stop isolating and restore every volume', (_args, ctx) => {
-		if (isolatedCount() === 0) return reply(ctx, 'Nobody is isolated.')
-		restoreAll()
-		reply(ctx, 'Every volume is back.')
-	}),
+	makeCommand(
+		'isolate-stop',
+		'Stop isolating and restore every volume',
+		(_args, ctx) => {
+			if (isolatedCount() === 0) return reply(ctx, 'Nobody is isolated.')
+			restoreAll()
+			reply(ctx, 'Every volume is back.')
+		},
+	),
 ]
 
 export default plugin<{ jsonStorage: Settings }>({
@@ -95,10 +102,7 @@ export default plugin<{ jsonStorage: Settings }>({
 					}
 				},
 				press: async userId => {
-					toast(
-						toggleUser(userId),
-						isIsolated(userId) ? 'success' : 'default',
-					)
+					toast(toggleUser(userId), isIsolated(userId) ? 'success' : 'default')
 				},
 				reportError: e => self.reportError(e),
 			}),
