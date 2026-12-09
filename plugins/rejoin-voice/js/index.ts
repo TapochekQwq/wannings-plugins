@@ -9,6 +9,7 @@ import {
 	HEARTBEAT_MS,
 	FORGET_GRACE_MS,
 	LEAVE_CONFIRM_MS,
+	LEAVE_GAP_MS,
 	MAX_AGE_MS,
 	REMEMBER_MS,
 	RESTORE_TRIES,
@@ -134,6 +135,23 @@ export default plugin<{ jsonStorage: Settings }>({
 			if (voiceActions) return voiceActions.selectVoiceChannel(channelId)
 			log('voice module missing, dispatching VOICE_CHANNEL_SELECT')
 			dispatchSelect(channelId)
+		}
+
+		// After a reload the server still holds the old session in the channel,
+		// so selecting the same channel again is a no-op for it and no voice
+		// server is ever handed out. Leave first, then join, so the server sees
+		// a real change.
+		const forceJoin = (channelId: string) => {
+			join(null)
+			setTimeout(() => {
+				try {
+					// The user may have joined something else meanwhile.
+					if (selected().getVoiceChannelId()) return
+					join(channelId)
+				} catch (e) {
+					self.reportError(e)
+				}
+			}, LEAVE_GAP_MS)
 		}
 
 		const note = (
@@ -262,7 +280,7 @@ export default plugin<{ jsonStorage: Settings }>({
 								} catch (e) {
 									self.reportError(e)
 								}
-							}, 1000)
+							}, LEAVE_GAP_MS)
 						}
 						return
 					}
@@ -297,7 +315,7 @@ export default plugin<{ jsonStorage: Settings }>({
 				if (!wanted) return void setReason('channel too old')
 				const channel = channels().getChannel(wanted)
 				if (!channel) return void setReason('channel not found')
-				if (!voiceActions && tries % 5 === 1) {
+				if (!voiceActions) {
 					try {
 						const found = lookupModule(withProps('selectVoiceChannel'))[0]
 						if (found) voiceActions = found as VoiceActions
@@ -311,7 +329,10 @@ export default plugin<{ jsonStorage: Settings }>({
 				reason = 'join did not connect'
 				log('joining', wanted, `try ${tries}`)
 				note(`joining (try ${tries})`)
-				join(wanted)
+				// Server already lists us there, or a plain join already failed:
+				// a plain join is ignored, so force a leave+join.
+				if (serverChannelId() === wanted || tries > 1) forceJoin(wanted)
+				else join(wanted)
 			} catch (e) {
 				self.reportError(e)
 			}

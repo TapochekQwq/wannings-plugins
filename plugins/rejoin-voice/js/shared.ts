@@ -34,3 +34,5 @@ export const LEAVE_CONFIRM_MS = 5_000
 export const FORGET_GRACE_MS = 30_000
 /** The store says joined but RTC is not connected for this long: join again. */
 export const STUCK_MS = 15_000
+/** Pause between the forced leave and the join that follows it. */
+export const LEAVE_GAP_MS = 1_500
