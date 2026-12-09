@@ -121,10 +121,13 @@ export default plugin<{ jsonStorage: Settings }>({
 		let armedAt = 0
 		let reportTimer: ReturnType<typeof setTimeout> | undefined
 		let leaveTimer: ReturnType<typeof setTimeout> | undefined
+		// Selects we send ourselves are not the user leaving.
+		let ownSelectUntil = 0
 
 		const log = (...args: unknown[]) => console.log('[rejoin-voice]', ...args)
 
 		const join = (channelId: string | null) => {
+			ownSelectUntil = Date.now() + 3000
 			if (voiceActions) return voiceActions.selectVoiceChannel(channelId)
 			log('voice module missing, dispatching VOICE_CHANNEL_SELECT')
 			dispatchSelect(channelId)
@@ -329,6 +332,30 @@ export default plugin<{ jsonStorage: Settings }>({
 			getModules(withProps('selectVoiceChannel'), exports => {
 				voiceActions = exports as VoiceActions
 			}),
+			// The user left or switched on purpose: stop pulling them back.
+			onFluxEventDispatched<{ channelId?: string | null }>(
+				'VOICE_CHANNEL_SELECT',
+				payload => {
+					if (!ready || Date.now() < ownSelectUntil) return payload
+					try {
+						if (!payload.channelId && read().enabled) {
+							log('user left voice, stop restoring')
+							restoring = false
+							clearTimeout(leaveTimer)
+							leaveTimer = setTimeout(() => {
+								try {
+									if (!selected().getVoiceChannelId()) forget()
+								} catch (e) {
+									self.reportError(e)
+								}
+							}, 2000)
+						}
+					} catch (e) {
+						self.reportError(e)
+					}
+					return payload
+				},
+			),
 			onFluxEventDispatched<{ voiceStates: VoiceState[] }>(
 				'VOICE_STATE_UPDATES',
 				payload => {
