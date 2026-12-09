@@ -4,7 +4,7 @@ import { onFluxEventDispatched, Stores } from '@valenced/discord/flux'
 import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
 import { makeCommand, registerCommands, reply } from './commands'
-import { registerPanelButton } from './panel'
+import { registerSheetSwitch } from './sheet'
 import SettingsComponent from './settings'
 import { DefaultSettings, MAX_FAILS, REJOIN_DELAY_MS, WATCH_MS } from './shared'
 import type { Command } from './commands'
@@ -134,9 +134,8 @@ function watch() {
 	}
 }
 
-/** Flips the switch; used by the panel button and the command. */
-function toggleProtection(): string {
-	const enabled = !settingsRead().enabled
+/** Sets the switch; used by the voice sheet and the command. */
+function setProtection(enabled: boolean): string {
 	if (enabled && !myChannel()) return 'Join a voice channel first.'
 	settingsWrite({ enabled })
 	if (enabled) {
@@ -147,6 +146,9 @@ function toggleProtection(): string {
 	release()
 	return 'Anti Move Deco is off.'
 }
+
+/** Flips the switch. */
+const toggleProtection = () => setProtection(!settingsRead().enabled)
 
 const commands: Command[] = [
 	makeCommand('antimove', 'Turn Anti Move Deco on or off', (_args, ctx) => {
@@ -176,16 +178,16 @@ export default plugin<{ jsonStorage: Settings }>({
 		const watcher = setInterval(() => safe(watch), WATCH_MS)
 
 		cleanup(
-			registerPanelButton(
+			registerSheetSwitch(
 				{
 					store: jsonStorage,
 					defaults: DefaultSettings,
 					isActive: s => s.enabled,
-					activeIcons: ['LockIcon'],
-					idleIcons: ['LockUnlockedIcon', 'LockIcon'],
+					icons: ['LockIcon', 'LockUnlockedIcon'],
 					label: 'Anti Move Deco',
-					onToggle: () => {
-						const text = toggleProtection()
+					subLabel: 'Puts you back if you get moved or disconnected',
+					onChange: value => {
+						const text = setProtection(value)
 						ToastActionCreators.open('ANTI_MOVE_DECO', {
 							text,
 							variant: text.endsWith('first.') ? 'critical' : 'success',

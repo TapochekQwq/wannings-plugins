@@ -5,7 +5,7 @@ Port of the Vencord plugin Auto Cam Off by Kurtzon.
 
 ## On / off
 
-- The button after the camera button in the voice panel.
+- The **Auto Cam Off** switch in the voice bottom sheet, right after **Deafen** (same place as Fake Mute & Deafen).
 - Plugin settings in Valenced: the **Auto Cam Off** switch at the top.
 - `/autocamoff` flips the same switch.
 

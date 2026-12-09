@@ -7,9 +7,9 @@
 	"contributors": [
 		"Kurtzon (https://github.com/kurtzonaudio/auto-cam-off \"Original Vencord plugin\")",
 		"Claude (https://www.anthropic.com/claude)",
-		"coder.gg (https://github.com/il1ll \"Voice panel button, from Fake Mute & Deafen\")"
+		"coder.gg (https://github.com/il1ll \"Voice sheet switch, from Fake Mute & Deafen\")"
 	],
-	"version": "1.1.1",
+	"version": "1.2.0",
 	"icon": "VoiceNormalIcon",
 	"dependencies": {
 		"valenced.api": {
