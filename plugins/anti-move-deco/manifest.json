@@ -1,0 +1,24 @@
+{
+	"format": 1,
+	"id": "tapochekqwq.anti-move-deco",
+	"name": "Anti Move Deco",
+	"description": "Keeps you in your voice channel: if you get moved or disconnected, you are put back.",
+	"author": "TapochekQwq (https://github.com/TapochekQwq \"GitHub\")",
+	"contributors": [
+		"Nightcord (AntiMoveDeco, original Vencord plugin)",
+		"Claude (https://www.anthropic.com/claude)"
+	],
+	"version": "1.0.0",
+	"icon": "VoiceNormalIcon",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}

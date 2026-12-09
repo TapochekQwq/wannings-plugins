@@ -68,7 +68,8 @@ const rtcConnected = (): boolean | null => {
 			| { isConnected?(): boolean; getState?(): string }
 			| undefined
 		if (!store) return null
-		if (typeof store.isConnected === 'function') return Boolean(store.isConnected())
+		if (typeof store.isConnected === 'function')
+			return Boolean(store.isConnected())
 		if (typeof store.getState === 'function')
 			return store.getState() === 'RTC_CONNECTED'
 	} catch {}
@@ -84,9 +85,11 @@ const dispatchSelect = (channelId: string | null) => {
 	const guildId =
 		(channel as unknown as { guild_id?: string | null } | undefined)
 			?.guild_id ?? null
-	;(fluxCommon as unknown as {
-		Dispatcher: { dispatch(p: object): unknown }
-	}).Dispatcher.dispatch({
+	;(
+		fluxCommon as unknown as {
+			Dispatcher: { dispatch(p: object): unknown }
+		}
+	).Dispatcher.dispatch({
 		type: 'VOICE_CHANNEL_SELECT',
 		guildId,
 		channelId,

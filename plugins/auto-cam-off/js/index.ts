@@ -1,0 +1,243 @@
+import { ToastActionCreators } from '@valenced/discord/actions'
+import * as fluxCommon from '@valenced/discord/common/flux'
+import { onFluxEventDispatched, Stores } from '@valenced/discord/flux'
+import { getModules } from '@valenced/modules/finders'
+import { withProps } from '@valenced/modules/finders/filters'
+import { makeCommand, registerCommands, reply } from './commands'
+import SettingsComponent from './settings'
+import { DefaultSettings } from './shared'
+import type { Command } from './commands'
+import type { Settings } from './shared'
+
+const bit = (n: number) => BigInt(1) << BigInt(n)
+const ADMINISTRATOR = bit(3)
+const MANAGEMENT =
+	bit(1) | // kick
+	bit(2) | // ban
+	bit(4) | // manage channels
+	bit(5) | // manage server
+	bit(13) | // manage messages
+	bit(22) | // mute members
+	bit(23) | // deafen members
+	bit(24) | // move members
+	bit(28) | // manage roles
+	bit(33) | // manage events
+	bit(34) | // manage threads
+	bit(40) // moderate members
+
+type VoiceState = {
+	userId: string
+	channelId?: string | null
+	oldChannelId?: string | null
+}
+type Role = { permissions?: bigint | string | number }
+type User = { id: string; bot?: boolean; username?: string }
+
+// Stores are read lazily and defensively: not all of them are typed.
+const store = <T>(name: string) =>
+	(Stores as unknown as Record<string, T>)[name]
+
+const me = () =>
+	store<{ getCurrentUser(): User | undefined }>('UserStore')?.getCurrentUser()
+		?.id
+const myVoiceChannel = () =>
+	store<{ getVoiceChannelId(): string | null }>(
+		'SelectedChannelStore',
+	)?.getVoiceChannelId() ?? null
+
+const asBig = (value: unknown): bigint => {
+	try {
+		return BigInt(value as never)
+	} catch {
+		return BigInt(0)
+	}
+}
+
+let settingsRead: () => Settings = () => DefaultSettings
+let settingsWrite: (value: Partial<Settings>) => Promise<void> = async () => {}
+let videoActions: { setVideoEnabled?(enabled: boolean): void } | undefined
+
+function rolesOf(guildId: string): Record<string, Role> {
+	const roles = store<{
+		getRolesSnapshot?(id: string): Record<string, Role>
+		getRoles?(id: string): Record<string, Role>
+	}>('GuildRoleStore')
+	return roles?.getRolesSnapshot?.(guildId) ?? roles?.getRoles?.(guildId) ?? {}
+}
+
+function isStaff(guildId: string, userId: string): boolean {
+	const s = settingsRead()
+	if (s.ignored.includes(userId)) return false
+
+	const user = store<{ getUser(id: string): User | undefined }>(
+		'UserStore',
+	)?.getUser(userId)
+	if (s.ignoreBots && user?.bot) return false
+
+	const guild = store<{
+		getGuild(id: string): { ownerId?: string } | undefined
+	}>('GuildStore')?.getGuild(guildId)
+	if (guild?.ownerId === userId) return s.owners
+
+	const member = store<{
+		getMember(g: string, u: string): { roles?: string[] } | undefined
+	}>('GuildMemberStore')?.getMember(guildId, userId)
+	if (!member) return false
+
+	const roles = rolesOf(guildId)
+	// The @everyone role has the same id as the guild.
+	let permissions = asBig(roles[guildId]?.permissions)
+	for (const roleId of member.roles ?? [])
+		permissions |= asBig(roles[roleId]?.permissions)
+
+	if (permissions & ADMINISTRATOR) return s.admins
+	return s.management && (permissions & MANAGEMENT) !== BigInt(0)
+}
+
+function cameraOn(): boolean {
+	try {
+		const engine = store<{ isVideoEnabled?(): boolean }>('MediaEngineStore')
+		return Boolean(engine?.isVideoEnabled?.())
+	} catch {
+		return false
+	}
+}
+
+function turnCameraOff(text: string) {
+	if (!cameraOn()) return
+	if (videoActions?.setVideoEnabled) videoActions.setVideoEnabled(false)
+	else
+		(
+			fluxCommon as unknown as {
+				Dispatcher: { dispatch(payload: object): unknown }
+			}
+		).Dispatcher.dispatch({
+			type: 'MEDIA_ENGINE_SET_VIDEO_ENABLED',
+			enabled: false,
+		})
+	if (settingsRead().notify)
+		ToastActionCreators.open(`auto-cam-off-${Date.now()}`, {
+			text,
+			variant: 'default',
+		})
+}
+
+/** Checks everyone who is already in your channel. */
+function checkChannel() {
+	const channelId = myVoiceChannel()
+	if (!channelId || !settingsRead().enabled) return
+	const guildId = store<{
+		getChannel(id: string): { guild_id?: string | null } | undefined
+	}>('ChannelStore')?.getChannel(channelId)?.guild_id
+	if (!guildId) return
+
+	const states =
+		store<{
+			getVoiceStatesForChannel(id: string): Record<string, VoiceState>
+		}>('VoiceStateStore')?.getVoiceStatesForChannel(channelId) ?? {}
+	for (const state of Object.values(states)) {
+		if (state.userId === me() || !isStaff(guildId, state.userId)) continue
+		return turnCameraOff('Camera turned off: someone with permissions is here')
+	}
+}
+
+function handleUpdates(updates: VoiceState[]) {
+	if (!settingsRead().enabled) return
+	const mine = me()
+	const channelId = myVoiceChannel()
+	if (!mine || !channelId) return
+	const guildId = store<{
+		getChannel(id: string): { guild_id?: string | null } | undefined
+	}>('ChannelStore')?.getChannel(channelId)?.guild_id
+	if (!guildId) return
+
+	for (const { userId, channelId: next, oldChannelId } of updates) {
+		if (next !== channelId || oldChannelId === channelId) continue
+		if (userId === mine) return checkChannel()
+		if (!isStaff(guildId, userId)) continue
+		const name =
+			store<{ getUser(id: string): User | undefined }>('UserStore')?.getUser(
+				userId,
+			)?.username ?? 'someone'
+		return turnCameraOff(`Camera turned off: ${name} joined`)
+	}
+}
+
+const nameOf = (userId: string) =>
+	store<{ getUser(id: string): User | undefined }>('UserStore')?.getUser(userId)
+		?.username ?? userId
+
+const commands: Command[] = [
+	makeCommand('autocamoff', 'Turn Auto Cam Off on or off', (_args, ctx) => {
+		const enabled = !settingsRead().enabled
+		settingsWrite({ enabled })
+		reply(ctx, enabled ? 'Auto Cam Off is on.' : 'Auto Cam Off is off.')
+		if (enabled) checkChannel()
+	}),
+	makeCommand(
+		'camoff-ignore',
+		'Add or remove a user from the Auto Cam Off ignore list',
+		(args, ctx) => {
+			const userId = args.find(arg => arg.name === 'user')?.value
+			if (!userId) return reply(ctx, 'Pick a user.')
+			const list = settingsRead().ignored
+			if (list.includes(userId)) {
+				settingsWrite({ ignored: list.filter(id => id !== userId) })
+				reply(ctx, `${nameOf(userId)} is no longer ignored.`)
+			} else {
+				settingsWrite({ ignored: [...list, userId] })
+				reply(ctx, `${nameOf(userId)} is now ignored.`)
+			}
+		},
+		{ name: 'user', description: 'The user to ignore or stop ignoring' },
+	),
+]
+
+export default plugin<{ jsonStorage: Settings }>({
+	jsonStorage: {
+		load: true,
+		default: DefaultSettings,
+	},
+	start({ cleanup, jsonStorage, plugin: self }) {
+		settingsRead = () => ({ ...DefaultSettings, ...jsonStorage.cache })
+		settingsWrite = value => jsonStorage.set(value)
+
+		// Storage loads asynchronously; check the current channel once it has.
+		const first = () => setTimeout(() => safe(checkChannel), 1000)
+		const safe = (fn: () => void) => {
+			try {
+				fn()
+			} catch (e) {
+				self.reportError(e)
+			}
+		}
+		if (jsonStorage.loaded) first()
+		else
+			jsonStorage
+				.get()
+				.catch(e => self.reportError(e))
+				.then(first)
+
+		cleanup(
+			...registerCommands(commands),
+			getModules(withProps('setVideoEnabled'), exports => {
+				videoActions = exports as typeof videoActions
+			}),
+			onFluxEventDispatched<{ voiceStates: VoiceState[] }>(
+				'VOICE_STATE_UPDATES',
+				payload => {
+					// Run after the stores handled the event.
+					const updates = [...(payload.voiceStates ?? [])]
+					setTimeout(() => safe(() => handleUpdates(updates)), 0)
+					return payload
+				},
+			),
+			() => {
+				videoActions = undefined
+				settingsRead = () => DefaultSettings
+				settingsWrite = async () => {}
+			},
+		)
+	},
+	SettingsComponent,
+})

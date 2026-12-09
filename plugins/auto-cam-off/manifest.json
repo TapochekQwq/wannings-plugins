@@ -1,0 +1,24 @@
+{
+	"format": 1,
+	"id": "tapochekqwq.auto-cam-off",
+	"name": "Auto Cam Off",
+	"description": "Turns your camera off when a server owner, admin or moderator joins your voice channel.",
+	"author": "TapochekQwq (https://github.com/TapochekQwq \"GitHub\")",
+	"contributors": [
+		"Kurtzon (https://github.com/kurtzonaudio/auto-cam-off \"Original Vencord plugin\")",
+		"Claude (https://www.anthropic.com/claude)"
+	],
+	"version": "1.0.0",
+	"icon": "VoiceNormalIcon",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
