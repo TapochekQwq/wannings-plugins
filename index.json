@@ -10,11 +10,11 @@
       "contributors": [
         "Nightcord (AntiMoveDeco, original Vencord plugin)",
         "Claude (https://www.anthropic.com/claude)",
-        "coder.gg (https://github.com/il1ll \"Voice panel button, from Fake Mute & Deafen\")"
+        "coder.gg (https://github.com/il1ll \"Voice sheet switch, from Fake Mute & Deafen\")"
       ],
       "icon": "VoiceNormalIcon",
       "channels": {
-        "latest": "1.1.1"
+        "latest": "1.2.0"
       },
       "versions": {
         "1.0.0": {
@@ -55,6 +55,19 @@
               "version": "*"
             }
           }
+        },
+        "1.2.0": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.anti-move-deco@1.2.0.zip",
+          "sha256": "ae33dee71cf175cefbb7d8e211538108908b834688c8ba7e5e40d5d6c5c0afdf",
+          "size": 3112,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
         }
       }
     },
@@ -65,11 +78,11 @@
       "contributors": [
         "Kurtzon (https://github.com/kurtzonaudio/auto-cam-off \"Original Vencord plugin\")",
         "Claude (https://www.anthropic.com/claude)",
-        "coder.gg (https://github.com/il1ll \"Voice panel button, from Fake Mute & Deafen\")"
+        "coder.gg (https://github.com/il1ll \"Voice sheet switch, from Fake Mute & Deafen\")"
       ],
       "icon": "VoiceNormalIcon",
       "channels": {
-        "latest": "1.1.1"
+        "latest": "1.2.0"
       },
       "versions": {
         "1.0.0": {
@@ -102,6 +115,19 @@
           "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.auto-cam-off@1.1.1.zip",
           "sha256": "f886465655205a1ee627c37aec8a083b33c2bb4c75b9964097138595215c3cfe",
           "size": 3735,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.2.0": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.auto-cam-off@1.2.0.zip",
+          "sha256": "55586be3ccf89847a17a15406c92867d2530d00b127736272fa5a7780434a2ed",
+          "size": 3500,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
