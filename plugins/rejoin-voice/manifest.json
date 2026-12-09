@@ -1,0 +1,21 @@
+{
+	"format": 1,
+	"id": "tapochekqwq.rejoin-voice",
+	"name": "Rejoin Voice",
+	"description": "Puts you back into your voice channel after the app reloads.",
+	"author": "TapochekQwq (https://github.com/TapochekQwq \"GitHub\")",
+	"contributors": ["Claude (https://www.anthropic.com/claude)"],
+	"version": "1.0.8",
+	"icon": "VoiceNormalIcon",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}

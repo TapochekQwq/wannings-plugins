@@ -1,0 +1,36 @@
+export interface Settings {
+	enabled: boolean
+	/** Last voice channel seen, empty after you left on your own. */
+	channelId: string
+	/** Last time the channel was confirmed, in ms since epoch. */
+	lastSeen: number
+	/** Show small toasts that say what the plugin is doing. */
+	debug: boolean
+}
+
+export const DefaultSettings: Settings = {
+	enabled: true,
+	channelId: '',
+	lastSeen: 0,
+	debug: false,
+}
+
+/** A restart later than this after the last confirmation is not a reload. */
+export const MAX_AGE_MS = 300_000
+export const HEARTBEAT_MS = 15_000
+/** Rewrite the saved timestamp at most this often (disk writes). */
+export const REMEMBER_MS = 30_000
+/** Seconds to keep trying; the gateway can take a while after a reload. */
+export const RESTORE_TRIES = 90
+/** Wait this long after a join attempt before trying again. */
+export const RETRY_GAP_MS = 4_000
+/** Wait after start before the first join, so the gateway can settle. */
+export const SETTLE_MS = 3_000
+/** A join counts as done only after staying connected this long. */
+export const STABLE_MS = 8_000
+/** A disconnect only counts as leaving if it is still true after this. */
+export const LEAVE_CONFIRM_MS = 5_000
+/** A leave seen this soon after start is reload noise, never forget on it. */
+export const FORGET_GRACE_MS = 30_000
+/** The store says joined but RTC is not connected for this long: join again. */
+export const STUCK_MS = 15_000
