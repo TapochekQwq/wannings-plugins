@@ -3,13 +3,13 @@
 	"id": "tapochekqwq.anti-move-deco",
 	"name": "Anti Move Deco",
 	"description": "Keeps you in your voice channel: if you get moved or disconnected, you are put back.",
-	"author": "TapochekQwq (https://github.com/TapochekQwq \"GitHub\")",
+	"author": "TapochekQwq <417434667969413120> (https://github.com/TapochekQwq \"GitHub\")",
 	"contributors": [
 		"Nightcord (AntiMoveDeco, original Vencord plugin)",
 		"Claude (https://www.anthropic.com/claude)",
 		"coder.gg (https://github.com/il1ll \"Voice panel button, from Fake Mute & Deafen\")"
 	],
-	"version": "1.1.0",
+	"version": "1.1.1",
 	"icon": "VoiceNormalIcon",
 	"dependencies": {
 		"valenced.api": {

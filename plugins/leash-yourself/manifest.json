@@ -3,12 +3,12 @@
 	"id": "tapochekqwq.leash-yourself",
 	"name": "Leash Yourself",
 	"description": "Leash yourself to another user and get pulled into their voice channel.",
-	"author": "TapochekQwq (https://github.com/TapochekQwq \"GitHub\")",
+	"author": "TapochekQwq <417434667969413120> (https://github.com/TapochekQwq \"GitHub\")",
 	"contributors": [
 		"Mr_PanoZzz <1230932285067366400>",
 		"Claude (https://www.anthropic.com/claude)"
 	],
-	"version": "1.2.0",
+	"version": "1.2.1",
 	"icon": "VoiceNormalIcon",
 	"dependencies": {
 		"valenced.api": {
