@@ -14,6 +14,8 @@ export interface Settings {
 	enabled: boolean
 	/** Last voice channel seen, empty after you left on your own. */
 	channelId: string
+	/** Name of that channel, only for readable logs while channels are not loaded. */
+	channelName: string
 	/** Last time the channel was confirmed, in ms since epoch. */
 	lastSeen: number
 	/** Show small toasts that say what the plugin is doing. */
@@ -25,6 +27,7 @@ export interface Settings {
 export const DefaultSettings: Settings = {
 	enabled: true,
 	channelId: '',
+	channelName: '',
 	lastSeen: 0,
 	debug: false,
 	log: [],
@@ -35,8 +38,10 @@ export const MAX_AGE_MS = 300_000
 export const HEARTBEAT_MS = 15_000
 /** Rewrite the saved timestamp at most this often (disk writes). */
 export const REMEMBER_MS = 30_000
-/** Seconds to keep trying; the gateway can take a while after a reload. */
-export const RESTORE_TRIES = 90
+/** Keep trying this long; the gateway can take a while after a reload. */
+export const GIVE_UP_MS = 90_000
+/** How often the restore loop checks the state. */
+export const TICK_MS = 500
 /** Wait this long after a join attempt before trying again. */
 export const RETRY_GAP_MS = 4_000
 /** Wait after start before the first join, so the gateway can settle. */

@@ -8,18 +8,19 @@ import SettingsComponent from './settings'
 import {
 	DefaultSettings,
 	FORGET_GRACE_MS,
+	GIVE_UP_MS,
 	HEARTBEAT_MS,
 	LEAVE_CONFIRM_MS,
 	LEAVE_GAP_MS,
 	MAX_AGE_MS,
 	REMEMBER_MS,
-	RESTORE_TRIES,
 	RETRY_GAP_MS,
 	SETTLE_MS,
 	STABLE_MS,
 	STABLE_UNKNOWN_MS,
 	STARTUP_NOISE_MS,
 	STUCK_MS,
+	TICK_MS,
 } from './shared'
 import type { Settings } from './shared'
 
@@ -125,7 +126,6 @@ export default plugin<{ jsonStorage: Settings }>({
 		let restoring = false
 		let wanted = ''
 		let reason = 'waiting'
-		let tries = 0
 		let attempted = false
 		let lastAttempt = 0
 		let joinedAt = 0
@@ -138,6 +138,20 @@ export default plugin<{ jsonStorage: Settings }>({
 		let attemptNo = 0
 		let lastMine: string | null | undefined
 
+		const versionText = () => {
+			const v = (self as unknown as { manifest?: { version?: unknown } })
+				.manifest?.version
+			if (typeof v === 'string') return v
+			if (v && typeof v === 'object') {
+				const o = v as Record<string, unknown>
+				if (typeof o.raw === 'string') return o.raw
+				if (typeof o.version === 'string') return o.version
+				if ('major' in o && 'minor' in o && 'patch' in o)
+					return `${String(o.major)}.${String(o.minor)}.${String(o.patch)}`
+			}
+			return '?'
+		}
+
 		const trace = (
 			level: 'info' | 'ok' | 'warn' | 'error',
 			text: string,
@@ -149,7 +163,10 @@ export default plugin<{ jsonStorage: Settings }>({
 		const name = (id: string | null | undefined) => {
 			if (!id) return 'none'
 			try {
-				return channels().getChannel(id)?.name ?? id
+				const live = channels().getChannel(id)?.name
+				if (live) return live
+				const s = jsonStorage.cache as Partial<Settings> | undefined
+				return s?.channelId === id && s.channelName ? s.channelName : id
 			} catch {
 				return id
 			}
@@ -275,11 +292,16 @@ export default plugin<{ jsonStorage: Settings }>({
 				return
 			if (s.channelId !== channelId)
 				trace('info', 'Remembered voice channel', name(channelId))
-			write({ channelId, lastSeen: Date.now() })
+			const known = channels().getChannel(channelId)?.name
+			write({
+				channelId,
+				lastSeen: Date.now(),
+				...(known ? { channelName: known } : {}),
+			})
 		}
 		const forget = () => {
 			trace('info', 'Forgot voice channel', 'you left it yourself')
-			return write({ channelId: '', lastSeen: 0 })
+			return write({ channelId: '', channelName: '', lastSeen: 0 })
 		}
 
 		// What the server thinks: after a reload it keeps you in the channel for
@@ -315,7 +337,7 @@ export default plugin<{ jsonStorage: Settings }>({
 			setPersist(entries => write({ log: entries }))
 			trace(
 				'info',
-				`Session started v${(self as unknown as { manifest?: { version?: string } }).manifest?.version ?? '?'}`,
+				`Session started v${versionText()}`,
 				[
 					saved.enabled ? 'on' : 'off',
 					`saved=${saved.channelId ? name(saved.channelId) : 'none'}${saved.lastSeen ? ` (${Math.round((Date.now() - saved.lastSeen) / 1000)}s ago)` : ''}`,
@@ -340,10 +362,10 @@ export default plugin<{ jsonStorage: Settings }>({
 				trace(
 					'info',
 					'After 8s',
-					`${snapshot()} reason=${reason} tries=${tries}`,
+					`${snapshot()} status=${reason} attempts=${attemptNo}`,
 				)
 				note(
-					`${reason} | tries ${tries} | voice ${selected().getVoiceChannelId() ? 'y' : 'n'} srv ${server ? 'y' : 'n'} rtc ${rtcConnected() ?? '?'} act ${voiceActions ? 'y' : 'n'} gw ${gatewaySocket() ? 'y' : 'n'} api ${api === 'function' ? 'y' : 'n'}`,
+					`${reason} | attempts ${attemptNo} | voice ${selected().getVoiceChannelId() ? 'y' : 'n'} srv ${server ? 'y' : 'n'} rtc ${rtcConnected() ?? '?'} act ${voiceActions ? 'y' : 'n'} gw ${gatewaySocket() ? 'y' : 'n'} api ${api === 'function' ? 'y' : 'n'}`,
 				)
 			} catch (e) {
 				fail(e)
@@ -356,9 +378,10 @@ export default plugin<{ jsonStorage: Settings }>({
 				.catch(e => fail(e))
 				.then(arm)
 
-		const restoreTimer = setInterval(() => {
+		const stopRestore = () => clearInterval(restoreTimer)
+		const tick = () => {
 			if (!ready) return
-			if (!restoring) return clearInterval(restoreTimer)
+			if (!restoring) return stopRestore()
 			try {
 				// SelectedChannelStore is the source of truth for this session.
 				const current = selected().getVoiceChannelId()
@@ -368,7 +391,7 @@ export default plugin<{ jsonStorage: Settings }>({
 					if (!ours) {
 						// You joined some other channel yourself.
 						restoring = false
-						return clearInterval(restoreTimer)
+						return stopRestore()
 					}
 					// The store can say "joined" while RTC never connected, so the
 					// connection itself has to hold, not just the selected channel.
@@ -401,7 +424,7 @@ export default plugin<{ jsonStorage: Settings }>({
 					trace('ok', `Rejoined ${name(current)}`, snapshot())
 					if (attempted) note('rejoined your voice channel', 'success')
 					restoring = false
-					return clearInterval(restoreTimer)
+					return stopRestore()
 				}
 
 				if (joinedAt) {
@@ -411,14 +434,14 @@ export default plugin<{ jsonStorage: Settings }>({
 					trace('info', 'Dropped', snapshot())
 				}
 
-				if (++tries > RESTORE_TRIES) {
+				if (Date.now() - armedAt > GIVE_UP_MS) {
 					trace('error', 'Gave up', `${snapshot()} reason=${reason}`)
 					ToastActionCreators.open(`rejoin-voice-${Date.now()}`, {
 						text: `Rejoin Voice: could not rejoin (${reason})`,
 						variant: 'critical',
 					})
 					restoring = false
-					return clearInterval(restoreTimer)
+					return stopRestore()
 				}
 
 				if (Date.now() - armedAt < SETTLE_MS) return
@@ -447,7 +470,7 @@ export default plugin<{ jsonStorage: Settings }>({
 
 				lastAttempt = Date.now()
 				attempted = true
-				reason = 'join did not connect'
+				reason = 'connecting'
 				attemptNo++
 				const forced = serverChannelId() === wanted || attemptNo > 1
 				trace(
@@ -463,7 +486,15 @@ export default plugin<{ jsonStorage: Settings }>({
 			} catch (e) {
 				fail(e)
 			}
-		}, 1000)
+		}
+		const restoreTimer: ReturnType<typeof setInterval> = setInterval(
+			tick,
+			TICK_MS,
+		)
+		// Run a check soon instead of waiting for the next interval.
+		const kick = () => {
+			setTimeout(tick, 150)
+		}
 
 		const heartbeat = setInterval(() => {
 			if (!ready) return
@@ -502,6 +533,7 @@ export default plugin<{ jsonStorage: Settings }>({
 							Date.now() - armedAt < STARTUP_NOISE_MS
 						) {
 							trace('info', 'Ignored leave', 'startup noise, still restoring')
+							kick()
 							return payload
 						}
 						if (!payload.channelId && read().enabled) {
@@ -540,8 +572,18 @@ export default plugin<{ jsonStorage: Settings }>({
 							)
 						}
 						if (mine && read().enabled) {
-							if (mine.channelId) remember(mine.channelId)
-							else if (
+							if (mine.channelId) {
+								// While restoring, only the saved channel may be saved again:
+								// a stale or foreign state must not change what we rejoin.
+								if (!restoring || mine.channelId === read().channelId)
+									remember(mine.channelId)
+								else
+									trace(
+										'info',
+										'Ignored server state',
+										`${name(mine.channelId)}, still restoring ${name(read().channelId)}`,
+									)
+							} else if (
 								mine.oldChannelId &&
 								!restoring &&
 								Date.now() - armedAt > FORGET_GRACE_MS
