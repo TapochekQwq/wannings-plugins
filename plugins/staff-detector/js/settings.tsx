@@ -1,20 +1,10 @@
 import Page from '@valenced/components/Page'
 import { ToastActionCreators } from '@valenced/discord/actions'
-import { Tokens } from '@valenced/discord/common/tokens'
 import { Design } from '@valenced/discord/design'
-import { Clipboard } from '@valenced/externals/react-native-clipboard'
-import { useState, useSyncExternalStore } from 'react'
-import { ScrollView, Vibration, View } from 'react-native'
-import {
-	addLog,
-	clearLog,
-	exportLog,
-	formatTime,
-	getLog,
-	getVersion,
-	sessionId,
-	subscribe,
-} from './logs'
+import { useState } from 'react'
+import { ScrollView, Vibration } from 'react-native'
+import { copyLog, LogSessions, useLog, wipeLog } from '../../../lib/LogView'
+import { addLog } from '../../../lib/log'
 import {
 	DefaultSettings,
 	isKnownSound,
@@ -27,31 +17,10 @@ import {
 import { playNamed } from './sound'
 import type { PluginSettingsComponent } from '@valenced/plugins/types'
 import type { ComponentProps } from 'react'
-import type { LogEntry, LogLevel, Settings } from './shared'
+import type { Settings } from './shared'
 
-type SettingsComponentProps = ComponentProps<
-	PluginSettingsComponent<{ jsonStorage: Settings }>
->
-
-const MARK: Record<LogLevel, string> = {
-	info: '·',
-	ok: '✓',
-	warn: '!',
-	error: '✕',
-}
-
-// Oldest session last, and inside a session the newest entry first.
-function bySession(entries: LogEntry[]) {
-	const groups: { id: number; entries: LogEntry[] }[] = []
-	for (const entry of entries) {
-		const last = groups[groups.length - 1]
-		if (last && last.id === entry.s) last.entries.push(entry)
-		else groups.push({ id: entry.s, entries: [entry] })
-	}
-	return groups
-		.map(g => ({ ...g, entries: [...g.entries].reverse() }))
-		.reverse()
-}
+type Props = ComponentProps<PluginSettingsComponent<{ jsonStorage: Settings }>>
+type SoundKey = 'joinSound' | 'leaveSound'
 
 const toast = (text: string, variant?: 'critical' | 'success') => {
 	try {
@@ -62,69 +31,24 @@ const toast = (text: string, variant?: 'critical' | 'success') => {
 	} catch {}
 }
 
-function levelColor(level: LogLevel) {
-	const colors = Tokens.default.colors as unknown as Record<string, string>
-	if (level === 'error') return colors.TEXT_FEEDBACK_CRITICAL
-	if (level === 'warn') return colors.TEXT_FEEDBACK_WARNING
-	if (level === 'ok') return colors.TEXT_FEEDBACK_POSITIVE ?? colors.TEXT_BRAND
-	return colors.TEXT_DEFAULT
-}
-
-function Line({ entry }: { entry: LogEntry }) {
-	// Read lazily: Design cannot be touched while the script loads.
-	const { Text } = Design
-	const colors = Tokens.default.colors as unknown as Record<string, string>
-	return (
-		<View style={{ paddingVertical: 3 }}>
-			<Text variant="text-xs/medium" style={{ color: levelColor(entry.level) }}>
-				<Text
-					variant="text-xs/normal"
-					style={{ color: colors.TEXT_MUTED }}
-					tabularNumbers
-				>
-					{formatTime(entry.t)}{' '}
-				</Text>
-				{MARK[entry.level] ?? MARK.info} {entry.text}
-			</Text>
-			{entry.detail ? (
-				<Text
-					variant="text-xs/normal"
-					style={{ color: colors.TEXT_MUTED, marginLeft: 8 }}
-				>
-					{entry.detail}
-				</Text>
-			) : null}
-		</View>
-	)
-}
-
 type Section = 'sounds' | 'filters' | 'staff' | 'log'
 
 export default function SettingsComponent({
 	api: { jsonStorage: storage },
-}: SettingsComponentProps) {
-	// Read lazily: Design cannot be touched while the script loads.
+}: Props) {
 	const {
-		Card,
-		Text,
 		TableRadioGroup,
 		TableRadioRow,
 		TableRow,
 		TableRowGroup,
 		TableSwitchRow,
 	} = Design
-	const s = { ...DefaultSettings, ...(storage.use() ?? {}) }
-	useSyncExternalStore(subscribe, getVersion, getVersion)
+	const s = { ...DefaultSettings, ...storage.use() }
+	const entries = useLog()
 	const [open, setOpen] = useState<Section | null>(null)
-	const [picking, setPicking] = useState<'joinSound' | 'leaveSound' | null>(
-		null,
-	)
+	const [picking, setPicking] = useState<SoundKey | null>(null)
 	const toggle = (section: Section) =>
 		setOpen(open === section ? null : section)
-
-	const entries = getLog()
-	const groups = bySession(entries)
-	const current = sessionId()
 
 	const joinSound = isKnownSound(s.joinSound) ? s.joinSound : 'user_join'
 	const leaveSound = isKnownSound(s.leaveSound) ? s.leaveSound : 'user_leave'
@@ -134,7 +58,7 @@ export default function SettingsComponent({
 		PERMISSIONS.filter(p => s[p.key]).length + (s.ownerPermission ? 1 : 0)
 	const staffAll = PERMISSIONS.length + 1
 
-	const pick = (key: 'joinSound' | 'leaveSound', id: string) => {
+	const pick = (key: SoundKey, id: string) => {
 		storage.set({ [key]: id } as Partial<Settings>)
 		addLog('info', `${key === 'joinSound' ? 'Join' : 'Leave'} sound chosen`, id)
 		setPicking(null)
@@ -159,21 +83,15 @@ export default function SettingsComponent({
 		if (!ok) toast('Sound did not play, see the log', 'critical')
 	}
 
-	const soundRow = (
-		key: 'joinSound' | 'leaveSound',
-		label: string,
-		id: string,
-	) => (
-		<>
-			<TableRow
-				label={label}
-				trailing={<TableRow.TrailingText text={soundLabel(id)} />}
-				arrow
-				onPress={() => setPicking(picking === key ? null : key)}
-			/>
-		</>
+	const soundRow = (key: SoundKey, label: string, id: string) => (
+		<TableRow
+			label={label}
+			trailing={<TableRow.TrailingText text={soundLabel(id)} />}
+			arrow
+			onPress={() => setPicking(picking === key ? null : key)}
+		/>
 	)
-	const picker = (key: 'joinSound' | 'leaveSound', id: string) =>
+	const picker = (key: SoundKey, id: string) =>
 		picking === key ? (
 			<TableRadioGroup
 				value={id}
@@ -349,41 +267,11 @@ export default function SettingsComponent({
 							<TableRow
 								label="Copy log"
 								arrow
-								onPress={() => {
-									if (!entries.length) return toast('The log is empty')
-									Clipboard.setString(exportLog())
-									toast('Log copied to clipboard')
-								}}
+								onPress={() => copyLog('Staff Detector')}
 							/>
-							<TableRow
-								label="Clear log"
-								arrow
-								onPress={() => {
-									clearLog()
-									toast('Log cleared')
-								}}
-							/>
+							<TableRow label="Clear log" arrow onPress={wipeLog} />
 						</TableRowGroup>
-						{groups.map(group => (
-							<View key={group.id}>
-								<Text
-									variant="text-sm/semibold"
-									color="text-muted"
-									style={{ marginBottom: 6 }}
-								>
-									{group.id === current
-										? `This session, ${formatTime(group.id)}`
-										: `Earlier, ${formatTime(group.id, true)}`}
-								</Text>
-								<Card>
-									<View style={{ paddingHorizontal: 12, paddingVertical: 8 }}>
-										{group.entries.map((entry, i) => (
-											<Line key={`${entry.t}-${i}`} entry={entry} />
-										))}
-									</View>
-								</Card>
-							</View>
-						))}
+						<LogSessions entries={entries} />
 					</>
 				)}
 			</Page>

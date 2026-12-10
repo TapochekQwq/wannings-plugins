@@ -1,44 +1,26 @@
-export type LogLevel = 'info' | 'ok' | 'warn' | 'error'
-
-export interface LogEntry {
-	/** When it happened, ms since epoch. */
-	t: number
-	/** Session id: the start time of the run that wrote the entry. */
-	s: number
-	level: LogLevel
-	text: string
-	detail?: string
-}
+import { bit } from '../../../lib/discord'
+import type { LogEntry } from '../../../lib/log'
 
 export type ServerMode = 'all' | 'include' | 'exclude'
 
 export interface Settings {
-	/** Master switch, the same one the /staffdetector command flips. */
 	enabled: boolean
 	toasts: boolean
-	/** Play one of Discord's own voice sounds on join and leave. */
 	sound: boolean
-	/** Name of Discord's sound played when staff join (or are already there). */
+	/** Discord sound names */
 	joinSound: string
-	/** Name of Discord's sound played when staff leave. */
 	leaveSound: string
-	/** Detailed log, kept across reloads. */
 	log: LogEntry[]
 	vibrate: boolean
-	/** Alert when staff are already there as you join. */
 	notifyAlreadyInVc: boolean
 
 	serverMode: ServerMode
-	/** Used when the mode is "include": alert only in these servers. */
 	serverIncludeIds: string[]
-	/** Used when the mode is "exclude": never alert in these servers. */
 	serverExcludeIds: string[]
 
-	/** Always flagged, even without staff permissions (undercover alts). */
+	/** flagged even without permissions, e.g. alts */
 	trackedUsers: string[]
-	/** Only the tracked users are flagged. */
 	onlyTracked: boolean
-	/** Never flagged. */
 	ignoredUsers: string[]
 
 	ownerPermission: boolean
@@ -89,9 +71,6 @@ export const DefaultSettings: Settings = {
 	deafenMembersPermission: true,
 }
 
-const bit = (n: number) => BigInt(1) << BigInt(n)
-
-/** Each permission switch and the bit it watches. */
 export const PERMISSIONS: Array<{
 	key: keyof Settings
 	label: string
@@ -122,7 +101,7 @@ export const NEXT_SERVER_MODE: Record<ServerMode, ServerMode> = {
 	exclude: 'all',
 }
 
-/** Discord's own sounds. Not every build has all of them; the test button tells. */
+// Not every build has all of these, the test button shows which work.
 export const SOUNDS: Array<{ id: string; label: string }> = [
 	{ id: 'user_join', label: 'User join' },
 	{ id: 'user_leave', label: 'User leave' },
@@ -143,7 +122,6 @@ export const SOUNDS: Array<{ id: string; label: string }> = [
 	{ id: 'stream_user_left', label: 'Stream viewer left' },
 ]
 
-/** Sounds that crash or are not wanted, also when an old setting still names one. */
 export const isKnownSound = (id: string) => SOUNDS.some(s => s.id === id)
 
 export const soundLabel = (id: string) =>

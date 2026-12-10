@@ -1,7 +1,16 @@
-import type { LogEntry, LogLevel } from './shared'
+export type LogLevel = 'info' | 'ok' | 'warn' | 'error'
 
-/** Entries kept in memory and on disk, oldest dropped first. */
-export const MAX_LOG = 200
+export interface LogEntry {
+	/** ms since epoch */
+	t: number
+	/** session id, i.e. the start time of the run that wrote it */
+	s: number
+	level: LogLevel
+	text: string
+	detail?: string
+}
+
+const MAX_LOG = 200
 const PERSIST_DELAY_MS = 1500
 
 const session = Date.now()
@@ -40,7 +49,7 @@ export function addLog(level: LogLevel, text: string, detail?: string) {
 	changed()
 }
 
-/** Put the entries saved by earlier sessions in front of this session's. */
+// Older sessions go in front of whatever this one already logged.
 export function loadLog(saved: LogEntry[] | undefined) {
 	if (!Array.isArray(saved)) return
 	const earlier = saved.filter(e => e && e.s !== session)
@@ -53,7 +62,6 @@ export function clearLog() {
 	changed()
 }
 
-/** Turn saving on (a function) or off (undefined). */
 export function setPersist(fn: ((entries: LogEntry[]) => void) | undefined) {
 	persist = fn
 	if (!fn) {
@@ -79,11 +87,11 @@ const MARK: Record<LogLevel, string> = {
 	error: 'ERROR',
 }
 
-/** The whole log as plain text, oldest first, for pasting into a chat. */
-export function exportLog(all: LogEntry[] = entries) {
-	const lines: string[] = ['Staff Detector log']
+/** Plain text, oldest first, for pasting into a chat. */
+export function exportLog(title: string) {
+	const lines = [`${title} log`]
 	let current: number | undefined
-	for (const e of all) {
+	for (const e of entries) {
 		if (e.s !== current) {
 			current = e.s
 			lines.push('', `--- session ${formatTime(e.s, true)} ---`)

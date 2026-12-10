@@ -4,7 +4,7 @@ import { instead } from '@valenced/patcher'
 
 const COMMAND_TYPE_CHAT = 1
 const INPUT_TYPE_BUILT_IN = 0
-export const OPTION_TYPE_USER = 6
+const OPTION_TYPE_USER = 6
 
 export type CommandArg = { name: string; value: string }
 export type CommandContext = { channel: { id: string } }
@@ -48,6 +48,9 @@ let messages: MessagesModule | undefined
 export const reply = (ctx: CommandContext, content: string) =>
 	messages?.sendBotMessage(ctx.channel.id, content)
 
+export const userArg = (args: CommandArg[]) =>
+	args.find(arg => arg.name === 'user')?.value
+
 export function makeCommand(
 	name: string,
 	description: string,
@@ -79,7 +82,6 @@ export function makeCommand(
 	}
 }
 
-/** Appends our commands to Discord's built-in command list. */
 function patchBuiltInCommands(exports: CommandsModule, commands: Command[]) {
 	let idsAssigned = false
 
@@ -87,7 +89,7 @@ function patchBuiltInCommands(exports: CommandsModule, commands: Command[]) {
 		const result = orig.apply(exports, args)
 		if (!Array.isArray(result)) return result
 
-		// Give our commands ids below every other command, once.
+		// ids have to be unique, so go below the lowest built-in one
 		if (!idsAssigned) {
 			idsAssigned = true
 			try {
@@ -119,7 +121,6 @@ function patchBuiltInCommands(exports: CommandsModule, commands: Command[]) {
 	})
 }
 
-/** Registers the commands; returns the cleanup for `cleanup()`. */
 export function registerCommands(commands: Command[]): Array<() => void> {
 	let unpatch: (() => void) | undefined
 	return [

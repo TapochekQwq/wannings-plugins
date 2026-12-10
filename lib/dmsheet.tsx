@@ -1,28 +1,26 @@
 import { getAssetIdByName } from '@valenced/assets'
 import { ActionSheetActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
-import { Stores } from '@valenced/discord/flux'
 import { getModules } from '@valenced/modules/finders'
 import { withName } from '@valenced/modules/finders/filters'
 import { instead, before as patchBefore } from '@valenced/patcher'
 import { cloneElement, createElement, isValidElement } from 'react'
+import { displayName, getChannel } from './discord'
 import type { ReactElement, ReactNode } from 'react'
 
-// Adds one row to the long-press sheet of a direct message (the sheet with
-// Profile, Close DM, Pin, Mark As Read...), the same way Advanced Message
-// Logger adds "Ignore this DM in logger". Group DMs and servers get nothing.
+// One extra row in the long-press sheet of a DM (Profile, Close DM, Pin...),
+// done the way Advanced Message Logger adds "Ignore this DM in logger".
+// Group DMs and server channels are left alone.
 
 export interface DmRow {
 	label: string
-	/** Asset names tried in order; the first one that exists is used. */
 	icons: string[]
 	action(): void
 }
 
 export interface DmSheetOptions {
-	/** Unique per plugin, so two plugins never replace each other's group. */
+	/** must differ between plugins */
 	key: string
-	/** The row for this DM's user, or undefined for no row. */
 	row(userId: string, name: string): DmRow | undefined
 	reportError(error: unknown): void
 }
@@ -36,7 +34,6 @@ type Renderer = Record<string, (...args: unknown[]) => ReactNode>
 
 const DM_TYPE = 1
 
-// Sheets that are not about the conversation itself.
 const SKIPPED =
 	/reaction|emoji|sticker|mute|notif|setting|permission|invite|share|report|forward|boost|onboarding|role|event|folder|thread|pin|search/i
 const DIRECT_SHEET =
@@ -47,19 +44,13 @@ const nameOf = (component: unknown) => {
 	return named?.displayName ?? named?.name
 }
 
-type ChannelStore = { getChannel(id: string): Target | undefined }
-type UserStore = {
-	getUser(id: string): { username?: string; globalName?: string } | undefined
-}
-
-/** The one other person of a direct message; undefined for anything else. */
 function dmUser(ctx: Context): { userId: string; name: string } | undefined {
 	const channelId =
 		typeof ctx.channel === 'string'
 			? ctx.channel
 			: (ctx.channel?.id ?? ctx.channelId)
-	const stored = channelId
-		? (Stores.ChannelStore as unknown as ChannelStore)?.getChannel(channelId)
+	const stored: Target | undefined = channelId
+		? getChannel(channelId)
 		: undefined
 	const channel =
 		typeof ctx.channel === 'object' && ctx.channel?.recipients
@@ -71,11 +62,10 @@ function dmUser(ctx: Context): { userId: string; name: string } | undefined {
 	const userId =
 		typeof first === 'string' ? first : (first as Target | undefined)?.id
 	if (!userId) return
-	const user = (Stores.UserStore as unknown as UserStore)?.getUser(userId)
-	return { userId, name: user?.globalName || user?.username || 'this user' }
+	return { userId, name: displayName(userId, 'this user') }
 }
 
-/** Replaces the first element `visit` returns a value for, leaving the rest of the tree intact. */
+// Replaces the first node `visit` returns something for, rest stays as is.
 function rewrite(
 	root: ReactNode,
 	visit: (node: ReactElement<Props>) => ReactNode | undefined,
@@ -99,7 +89,7 @@ function rewrite(
 	return walk(root)
 }
 
-/** The component to patch: a plain function, or the `render`/`type` of a memo or forwardRef wrapper. */
+// plain function component, or render/type of a memo/forwardRef
 function renderTarget(namespace: Namespace): [Renderer, string] | undefined {
 	const component = namespace.default as unknown
 	if (!component) return
@@ -115,7 +105,6 @@ export function registerDmSheetRow(options: DmSheetOptions): () => void {
 	let active = true
 	const cleanups: Array<() => void> = []
 	const patched = new WeakSet<object>()
-	// Set when the outer sheet already received the row during this render pass.
 	let outerAdded = false
 
 	function rowFor(sheetKey: string, ctx: Context): DmRow | undefined {
@@ -177,7 +166,6 @@ export function registerDmSheetRow(options: DmSheetOptions): () => void {
 		})
 	}
 
-	/** Wraps a sheet so our row is appended to it. */
 	function wrapSheet(
 		sheet: Component,
 		sheetKey: string,
@@ -194,7 +182,7 @@ export function registerDmSheetRow(options: DmSheetOptions): () => void {
 					const result = append(tree, sheetKey, row)
 					if (outerAdded) return result
 				}
-				// Channel sheets can render their content inside a connected child.
+				// some sheets render the actual list in a *Connected child
 				return rewrite(tree, node => {
 					if (
 						typeof node.type !== 'function' ||
@@ -262,7 +250,7 @@ export function registerDmSheetRow(options: DmSheetOptions): () => void {
 
 	try {
 		cleanups.push(
-			// Sheets opened lazily by Discord never match a name finder, so wrap their promise.
+			// lazily opened sheets never hit the name finder, wrap the import promise
 			patchBefore(ActionSheetActionCreators, 'openLazy', args => {
 				const [promise, key, context] = args
 				if (

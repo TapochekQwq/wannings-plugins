@@ -1,106 +1,82 @@
 import { ToastActionCreators } from '@valenced/discord/actions'
-import * as fluxCommon from '@valenced/discord/common/flux'
-import { onFluxEventDispatched, Stores } from '@valenced/discord/flux'
+import { onFluxEventDispatched } from '@valenced/discord/flux'
 import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
-import { makeCommand, registerCommands, reply } from './commands'
-import { registerDmSheetRow } from './dmsheet'
-import patchProfile from './profile'
+import {
+	makeCommand,
+	registerCommands,
+	reply,
+	userArg,
+} from '../../../lib/commands'
+import {
+	bit,
+	currentUserId,
+	dispatch,
+	displayName,
+	getUser,
+	guildIdOf,
+	isGuildOwner,
+	memberPermissions,
+	showToast,
+	store,
+	voiceChannelId,
+	voiceStatesIn,
+} from '../../../lib/discord'
+import { registerDmSheetRow } from '../../../lib/dmsheet'
+import patchProfile from '../../../lib/profile'
+import { registerSheetSwitch } from '../../../lib/sheet'
 import SettingsComponent from './settings'
 import { DefaultSettings } from './shared'
-import { registerSheetSwitch } from './sheet'
-import type { Command } from './commands'
+import type { VoiceState } from '../../../lib/discord'
 import type { Settings } from './shared'
 
-const bit = (n: number) => BigInt(1) << BigInt(n)
 const ADMINISTRATOR = bit(3)
-const MANAGEMENT =
-	bit(1) | // kick
-	bit(2) | // ban
-	bit(4) | // manage channels
-	bit(5) | // manage server
-	bit(13) | // manage messages
-	bit(22) | // mute members
-	bit(23) | // deafen members
-	bit(24) | // move members
-	bit(28) | // manage roles
-	bit(33) | // manage events
-	bit(34) | // manage threads
-	bit(40) // moderate members
+const MANAGEMENT = [
+	1, // kick
+	2, // ban
+	4, // manage channels
+	5, // manage server
+	13, // manage messages
+	22, // mute members
+	23, // deafen members
+	24, // move members
+	28, // manage roles
+	33, // manage events
+	34, // manage threads
+	40, // timeout members
+].reduce((mask, n) => mask | bit(n), BigInt(0))
 
-type VoiceState = {
-	userId: string
-	channelId?: string | null
-	oldChannelId?: string | null
-}
-type Role = { permissions?: bigint | string | number }
-type User = { id: string; bot?: boolean; username?: string }
-
-// Stores are read lazily and defensively: not all of them are typed.
-const store = <T>(name: string) =>
-	(Stores as unknown as Record<string, T>)[name]
-
-const me = () =>
-	store<{ getCurrentUser(): User | undefined }>('UserStore')?.getCurrentUser()
-		?.id
-const myVoiceChannel = () =>
-	store<{ getVoiceChannelId(): string | null }>(
-		'SelectedChannelStore',
-	)?.getVoiceChannelId() ?? null
-
-const asBig = (value: unknown): bigint => {
-	try {
-		return BigInt(value as never)
-	} catch {
-		return BigInt(0)
-	}
-}
-
-let settingsRead: () => Settings = () => DefaultSettings
-let settingsWrite: (value: Partial<Settings>) => Promise<void> = async () => {}
+let readSettings: () => Settings = () => DefaultSettings
+let writeSettings: (value: Partial<Settings>) => Promise<void> = async () => {}
 let videoActions: { setVideoEnabled?(enabled: boolean): void } | undefined
 
-function rolesOf(guildId: string): Record<string, Role> {
-	const roles = store<{
-		getRolesSnapshot?(id: string): Record<string, Role>
-		getRoles?(id: string): Record<string, Role>
-	}>('GuildRoleStore')
-	return roles?.getRolesSnapshot?.(guildId) ?? roles?.getRoles?.(guildId) ?? {}
-}
-
 function isStaff(guildId: string, userId: string): boolean {
-	const s = settingsRead()
-	if (s.ignored.includes(userId)) return false
-
-	const user = store<{ getUser(id: string): User | undefined }>(
-		'UserStore',
-	)?.getUser(userId)
-	if (s.ignoreBots && user?.bot) return false
-
-	const guild = store<{
-		getGuild(id: string): { ownerId?: string } | undefined
-	}>('GuildStore')?.getGuild(guildId)
-	if (guild?.ownerId === userId) return s.owners
-
-	const member = store<{
-		getMember(g: string, u: string): { roles?: string[] } | undefined
-	}>('GuildMemberStore')?.getMember(guildId, userId)
-	if (!member) return false
-
-	const roles = rolesOf(guildId)
-	// The @everyone role has the same id as the guild.
-	let permissions = asBig(roles[guildId]?.permissions)
-	for (const roleId of member.roles ?? [])
-		permissions |= asBig(roles[roleId]?.permissions)
-
+	const s = readSettings()
+	if (isGuildOwner(guildId, userId)) return s.owners
+	const permissions = memberPermissions(guildId, userId)
+	if (permissions === null) return false
 	if (permissions & ADMINISTRATOR) return s.admins
 	return s.management && (permissions & MANAGEMENT) !== BigInt(0)
 }
 
-function cameraOn(): boolean {
+/** `fresh` is true for someone who just joined, false for someone already there. */
+function triggers(guildId: string | undefined, userId: string, fresh: boolean) {
+	const s = readSettings()
+	if (userId === currentUserId()) return false
+	if (s.targets.includes(userId)) return true
+	if (s.ignored.includes(userId)) return false
+	if (s.ignoreBots && getUser(userId)?.bot) return false
+	if (fresh && s.anyone) return true
+	return s.staff && guildId !== undefined && isStaff(guildId, userId)
+}
+
+function cameraOn() {
 	try {
-		const engine = store<{ isVideoEnabled?(): boolean }>('MediaEngineStore')
-		return Boolean(engine?.isVideoEnabled?.())
+		return Boolean(
+			store<{ isVideoEnabled?(): boolean }>(
+				'MediaEngineStore',
+			)?.isVideoEnabled?.(),
+		)
 	} catch {
 		return false
 	}
@@ -109,128 +85,76 @@ function cameraOn(): boolean {
 function turnCameraOff(text: string) {
 	if (!cameraOn()) return
 	if (videoActions?.setVideoEnabled) videoActions.setVideoEnabled(false)
-	else
-		(
-			fluxCommon as unknown as {
-				Dispatcher: { dispatch(payload: object): unknown }
-			}
-		).Dispatcher.dispatch({
-			type: 'MEDIA_ENGINE_SET_VIDEO_ENABLED',
-			enabled: false,
-		})
-	if (settingsRead().notify)
-		ToastActionCreators.open(`auto-cam-off-${Date.now()}`, {
-			text,
-			variant: 'default',
-		})
+	else dispatch({ type: 'MEDIA_ENGINE_SET_VIDEO_ENABLED', enabled: false })
+	if (readSettings().notify) showToast('auto-cam-off', text)
 }
 
-const guildOf = (channelId: string) =>
-	store<{
-		getChannel(id: string): { guild_id?: string | null } | undefined
-	}>('ChannelStore')?.getChannel(channelId)?.guild_id ?? undefined
-
-/**
- * Should this person turn your camera off?
- * `fresh` is true for someone who just joined, false for someone already there.
- */
-function triggers(
-	guildId: string | undefined,
-	userId: string,
-	fresh: boolean,
-): boolean {
-	const s = settingsRead()
-	if (userId === me()) return false
-	// A user you picked always counts.
-	if (s.targets.includes(userId)) return true
-	if (s.ignored.includes(userId)) return false
-	const user = store<{ getUser(id: string): User | undefined }>(
-		'UserStore',
-	)?.getUser(userId)
-	if (s.ignoreBots && user?.bot) return false
-	if (fresh && s.anyone) return true
-	return s.staff && guildId !== undefined && isStaff(guildId, userId)
-}
-
-/** Checks everyone who is already in your channel. */
+/** Looks at everyone already in your channel. */
 function checkChannel() {
-	const channelId = myVoiceChannel()
-	if (!channelId || !settingsRead().enabled) return
-	const guildId = guildOf(channelId)
+	const channelId = voiceChannelId()
+	if (!channelId || !readSettings().enabled) return
+	const guildId = guildIdOf(channelId)
 
-	const states =
-		store<{
-			getVoiceStatesForChannel(id: string): Record<string, VoiceState>
-		}>('VoiceStateStore')?.getVoiceStatesForChannel(channelId) ?? {}
-	for (const state of Object.values(states)) {
-		if (!triggers(guildId, state.userId, false)) continue
+	for (const userId of Object.keys(voiceStatesIn(channelId))) {
+		if (!triggers(guildId, userId, false)) continue
 		return turnCameraOff(
-			settingsRead().targets.includes(state.userId)
-				? `Camera turned off: ${nameOf(state.userId)} is here`
+			readSettings().targets.includes(userId)
+				? `Camera turned off: ${displayName(userId)} is here`
 				: 'Camera turned off: someone with permissions is here',
 		)
 	}
 }
 
 function handleUpdates(updates: VoiceState[]) {
-	if (!settingsRead().enabled) return
-	const mine = me()
-	const channelId = myVoiceChannel()
-	if (!mine || !channelId) return
-	const guildId = guildOf(channelId)
+	if (!readSettings().enabled) return
+	const me = currentUserId()
+	const channelId = voiceChannelId()
+	if (!me || !channelId) return
+	const guildId = guildIdOf(channelId)
 
 	for (const { userId, channelId: next, oldChannelId } of updates) {
 		if (next !== channelId || oldChannelId === channelId) continue
-		if (userId === mine) return checkChannel()
-		if (!triggers(guildId, userId, true)) continue
-		return turnCameraOff(`Camera turned off: ${nameOf(userId)} joined`)
+		if (userId === me) return checkChannel()
+		if (triggers(guildId, userId, true))
+			return turnCameraOff(`Camera turned off: ${displayName(userId)} joined`)
 	}
 }
 
-function nameOf(userId: string): string {
-	const user = store<{
-		getUser(id: string): (User & { globalName?: string }) | undefined
-	}>('UserStore')?.getUser(userId)
-	return user?.globalName || user?.username || userId
-}
-
-/** Adds or removes a user from the chosen list; returns true if now chosen. */
-async function toggleTarget(userId: string): Promise<boolean> {
-	const list = settingsRead().targets
+/** Returns true if the user is on the list now. */
+async function toggleTarget(userId: string) {
+	const list = readSettings().targets
 	const chosen = !list.includes(userId)
-	await settingsWrite({
+	await writeSettings({
 		targets: chosen ? [...list, userId] : list.filter(id => id !== userId),
 	})
 	if (chosen) checkChannel()
 	return chosen
 }
 
-/** Sets the master switch; used by the voice sheet and the command. */
-function setEnabled(enabled: boolean): boolean {
-	settingsWrite({ enabled })
+function setEnabled(enabled: boolean) {
+	writeSettings({ enabled })
 	if (enabled) checkChannel()
 	return enabled
 }
 
-/** Flips the master switch. */
-const toggleEnabled = () => setEnabled(!settingsRead().enabled)
-
-const commands: Command[] = [
+const commands = [
 	makeCommand('autocamoff', 'Turn Auto Cam Off on or off', (_args, ctx) => {
-		reply(ctx, toggleEnabled() ? 'Auto Cam Off is on.' : 'Auto Cam Off is off.')
+		const on = setEnabled(!readSettings().enabled)
+		reply(ctx, on ? 'Auto Cam Off is on.' : 'Auto Cam Off is off.')
 	}),
 	makeCommand(
 		'camoff-target',
 		'Add or remove a user the camera turns off for',
 		(args, ctx) => {
-			const userId = args.find(arg => arg.name === 'user')?.value
+			const userId = userArg(args)
 			if (!userId) return reply(ctx, 'Pick a user.')
+			const name = displayName(userId)
 			toggleTarget(userId).then(chosen =>
 				reply(
 					ctx,
 					chosen
-						? `Camera will turn off for ${nameOf(userId)}.`
-						: `${nameOf(userId)} removed from the list.`,
+						? `Camera will turn off for ${name}.`
+						: `${name} removed from the list.`,
 				),
 			)
 		},
@@ -240,8 +164,8 @@ const commands: Command[] = [
 		'camoff-anyone',
 		'Turn off the camera for anyone who joins',
 		(_args, ctx) => {
-			const anyone = !settingsRead().anyone
-			settingsWrite({ anyone })
+			const anyone = !readSettings().anyone
+			writeSettings({ anyone })
 			reply(
 				ctx,
 				anyone
@@ -254,8 +178,8 @@ const commands: Command[] = [
 		'camoff-staff',
 		'Turn off the camera for staff who join',
 		(_args, ctx) => {
-			const staff = !settingsRead().staff
-			settingsWrite({ staff })
+			const staff = !readSettings().staff
+			writeSettings({ staff })
 			reply(ctx, staff ? 'Staff check is on.' : 'Staff check is off.')
 		},
 	),
@@ -263,16 +187,17 @@ const commands: Command[] = [
 		'camoff-ignore',
 		'Add or remove a user from the Auto Cam Off ignore list',
 		(args, ctx) => {
-			const userId = args.find(arg => arg.name === 'user')?.value
+			const userId = userArg(args)
 			if (!userId) return reply(ctx, 'Pick a user.')
-			const list = settingsRead().ignored
-			if (list.includes(userId)) {
-				settingsWrite({ ignored: list.filter(id => id !== userId) })
-				reply(ctx, `${nameOf(userId)} is no longer ignored.`)
-			} else {
-				settingsWrite({ ignored: [...list, userId] })
-				reply(ctx, `${nameOf(userId)} is now ignored.`)
-			}
+			const list = readSettings().ignored
+			const ignored = !list.includes(userId)
+			writeSettings({
+				ignored: ignored ? [...list, userId] : list.filter(id => id !== userId),
+			})
+			reply(
+				ctx,
+				`${displayName(userId)} ${ignored ? 'is now ignored' : 'is no longer ignored'}.`,
+			)
 		},
 		{ name: 'user', description: 'The user to ignore or stop ignoring' },
 	),
@@ -284,24 +209,22 @@ export default plugin<{ jsonStorage: Settings }>({
 		default: DefaultSettings,
 	},
 	start({ cleanup, jsonStorage, plugin: self }) {
-		settingsRead = () => ({ ...DefaultSettings, ...jsonStorage.cache })
-		settingsWrite = value => jsonStorage.set(value)
+		readSettings = () => ({ ...DefaultSettings, ...jsonStorage.cache })
+		writeSettings = value => jsonStorage.set(value)
 
-		// Storage loads asynchronously; check the current channel once it has.
-		const first = () => setTimeout(() => safe(checkChannel), 1000)
+		const report = (e: unknown) => self.reportError(e)
 		const safe = (fn: () => void) => {
 			try {
 				fn()
 			} catch (e) {
-				self.reportError(e)
+				report(e)
 			}
 		}
-		if (jsonStorage.loaded) first()
-		else
-			jsonStorage
-				.get()
-				.catch(e => self.reportError(e))
-				.then(first)
+
+		// check whoever is already there once settings are loaded
+		const firstCheck = () => setTimeout(() => safe(checkChannel), 1000)
+		if (jsonStorage.loaded) firstCheck()
+		else jsonStorage.get().catch(report).then(firstCheck)
 
 		cleanup(
 			registerSheetSwitch(
@@ -321,20 +244,31 @@ export default plugin<{ jsonStorage: Settings }>({
 						})
 					},
 				},
-				e => self.reportError(e),
+				report,
 			),
 			patchProfile({
-				isTarget: userId => settingsRead().targets.includes(userId),
-				toggle: toggleTarget,
-				nameOf,
-				me,
-				reportError: e => self.reportError(e),
+				title: 'Auto Cam Off',
+				row: userId => {
+					if (userId === currentUserId()) return null
+					return readSettings().targets.includes(userId)
+						? {
+								label: `Camera turns off for ${displayName(userId)}`,
+								subLabel: 'Tap to stop',
+							}
+						: {
+								label: 'Turn camera off for this user',
+								subLabel:
+									'Your camera turns off when this user is in your voice channel',
+							}
+				},
+				press: toggleTarget,
+				reportError: report,
 			}),
 			registerDmSheetRow({
 				key: 'camoff-dm',
 				row: (userId, name) => {
-					if (userId === me()) return
-					const chosen = settingsRead().targets.includes(userId)
+					if (userId === currentUserId()) return
+					const chosen = readSettings().targets.includes(userId)
 					return {
 						label: chosen
 							? `Stop turning camera off for ${name}`
@@ -350,11 +284,11 @@ export default plugin<{ jsonStorage: Settings }>({
 										variant: now ? 'success' : 'default',
 									}),
 								)
-								.catch(e => self.reportError(e))
+								.catch(report)
 						},
 					}
 				},
-				reportError: e => self.reportError(e),
+				reportError: report,
 			}),
 			...registerCommands(commands),
 			getModules(withProps('setVideoEnabled'), exports => {
@@ -363,7 +297,7 @@ export default plugin<{ jsonStorage: Settings }>({
 			onFluxEventDispatched<{ voiceStates: VoiceState[] }>(
 				'VOICE_STATE_UPDATES',
 				payload => {
-					// Run after the stores handled the event.
+					// let the stores handle the event first
 					const updates = [...(payload.voiceStates ?? [])]
 					setTimeout(() => safe(() => handleUpdates(updates)), 0)
 					return payload
@@ -371,8 +305,8 @@ export default plugin<{ jsonStorage: Settings }>({
 			),
 			() => {
 				videoActions = undefined
-				settingsRead = () => DefaultSettings
-				settingsWrite = async () => {}
+				readSettings = () => DefaultSettings
+				writeSettings = async () => {}
 			},
 		)
 	},

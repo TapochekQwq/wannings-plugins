@@ -319,6 +319,7 @@ val buildJsTasks = pluginDefs.filter { it.scriptName != null }.associate { def -
         inputs.property("dev", jsDev)
         // Everything this plugin's bundle can be built from.
         inputs.files(fileTree(def.dir) { exclude("build/**", "src/**") }).withPropertyName("sources")
+        inputs.files(fileTree("lib")).withPropertyName("lib")
         outputs.dir(File(def.dir, "build/js")).withPropertyName("bundle")
 
         doLast {

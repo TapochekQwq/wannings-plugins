@@ -1,18 +1,17 @@
 export interface Settings {
-	/** Master switch, the same one the /autocamoff command flips. */
 	enabled: boolean
-	/** Turn the camera off when staff (owner, admins, moderators) joins. */
+	/** owner, admins, moderators */
 	staff: boolean
-	/** Turn the camera off when anyone at all joins your channel. */
+	/** anyone joining at all */
 	anyone: boolean
 	owners: boolean
 	admins: boolean
 	management: boolean
 	ignoreBots: boolean
 	notify: boolean
-	/** Chosen user ids: the camera turns off when one of them is in your channel. */
+	/** users the camera always turns off for */
 	targets: string[]
-	/** User ids that never trigger the camera to turn off. */
+	/** users that never turn it off */
 	ignored: string[]
 }
 

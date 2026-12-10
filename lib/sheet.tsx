@@ -6,18 +6,17 @@ import { Children, createElement, Fragment } from 'react'
 import type { JsonStorage } from '@valenced/json-storage'
 import type { ComponentType, ReactElement } from 'react'
 
-// Same place as the rows of Fake Mute & Deafen: a switch row right after
-// "Deafen" in the voice bottom sheet.
+// Switch row right under "Deafen" in the voice panel sheet, same spot Fake
+// Mute & Deafen uses.
 
 export interface SheetSwitchOptions<S extends object> {
 	store: JsonStorage<S>
 	defaults: S
 	isActive(settings: S): boolean
-	/** Asset names tried in order; the first one that exists is used. */
+	/** first existing asset wins */
 	icons: string[]
 	label: string
 	subLabel: string
-	/** Called with the value the user picked. */
 	onChange(value: boolean): void
 }
 
@@ -54,11 +53,8 @@ const isDeafenRow = (element: ReactElement<any>) =>
 	typeof element?.props?.label === 'string' &&
 	element.props.label.trim().toLowerCase() === 'deafen'
 
-/**
- * The Deafen row, or a fragment another plugin already wrapped it in. Several
- * plugins patch the same row type and each one sees the previous one's result,
- * so a plain label check would only ever work for the first plugin.
- */
+// Other plugins wrap the Deafen row in a fragment too, so look inside those
+// as well, otherwise only the first plugin to patch would ever match.
 function holdsDeafenRow(element: ReactElement<any>, depth = 0): boolean {
 	if (isDeafenRow(element)) return true
 	if (depth > 4 || element?.type !== Fragment) return false
@@ -67,14 +63,13 @@ function holdsDeafenRow(element: ReactElement<any>, depth = 0): boolean {
 	)
 }
 
-/** Adds the switch row after "Deafen" in the voice sheet. Returns the cleanup. */
 export function registerSheetSwitch<S extends object>(
 	options: SheetSwitchOptions<S>,
 	reportError: (error: unknown) => void,
 ): () => void {
 	const cleanups: Array<() => void> = []
 	try {
-		// Read lazily: Design cannot be touched while the script loads.
+		// Design isn't ready at script load
 		const rowTypes = new Set(
 			[Design.TableSwitchRow, Design.ActionSheetSwitchRow].filter(Boolean),
 		)

@@ -8,7 +8,7 @@
 		"Nightcord (VoiceIsolator, original Vencord plugin)",
 		"Claude (https://www.anthropic.com/claude)"
 	],
-	"version": "1.0.1",
+	"version": "1.0.2",
 	"icon": "VoiceNormalIcon",
 	"dependencies": {
 		"valenced.api": {

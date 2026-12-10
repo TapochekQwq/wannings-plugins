@@ -1,6 +1,6 @@
 import { lookupModule } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
-import { addLog } from './logs'
+import { addLog } from '../../../lib/log'
 import { isKnownSound } from './shared'
 
 type SoundModule = { playSound?: (name: string) => unknown }
@@ -12,7 +12,7 @@ export const setSoundModule = (found: SoundModule | undefined) => {
 }
 export const hasSoundModule = () => Boolean(module?.playSound)
 
-// The module can show up late, so look again when a sound is wanted.
+// the module can load late, so look again on demand
 function resolve(): SoundModule | undefined {
 	if (module?.playSound) return module
 	try {
@@ -29,12 +29,12 @@ function resolve(): SoundModule | undefined {
 	return module
 }
 
-/** Plays one of Discord's sounds and logs what happened. Resolves true on success. */
+/** Plays one of Discord's sounds, resolves to whether it worked. */
 export async function playNamed(
 	requested: string,
 	why: string,
 ): Promise<boolean> {
-	// A removed sound (Discodo crashes) may still be saved: use the default.
+	// old settings can still name a sound that was removed
 	const name = isKnownSound(requested) ? requested : 'user_join'
 	if (name !== requested)
 		addLog('warn', 'Unknown sound replaced', `${requested} -> ${name}`)

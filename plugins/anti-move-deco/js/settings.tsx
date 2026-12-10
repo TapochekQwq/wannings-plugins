@@ -6,16 +6,13 @@ import type { PluginSettingsComponent } from '@valenced/plugins/types'
 import type { ComponentProps } from 'react'
 import type { Settings } from './shared'
 
-type SettingsComponentProps = ComponentProps<
-	PluginSettingsComponent<{ jsonStorage: Settings }>
->
+type Props = ComponentProps<PluginSettingsComponent<{ jsonStorage: Settings }>>
 
 export default function SettingsComponent({
 	api: { jsonStorage: storage },
-}: SettingsComponentProps) {
-	// Read lazily: Design cannot be touched while the script loads.
+}: Props) {
 	const { TableRowGroup, TableSwitchRow } = Design
-	const { enabled, notify } = { ...DefaultSettings, ...(storage.use() ?? {}) }
+	const { enabled, notify } = { ...DefaultSettings, ...storage.use() }
 
 	return (
 		<ScrollView

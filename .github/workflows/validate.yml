@@ -9,6 +9,7 @@ on:
     paths:
       - 'plugins/**'
       - 'themes/**'
+      - 'lib/**'
       - 'cli/**'
       - '.github/**'
       - 'repo.config.json'

@@ -1,118 +1,70 @@
 import { ToastActionCreators } from '@valenced/discord/actions'
-import { onFluxEventDispatched, Stores } from '@valenced/discord/flux'
+import { onFluxEventDispatched } from '@valenced/discord/flux'
 import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
 import { Vibration } from 'react-native'
-import { makeCommand, registerCommands, reply } from './commands'
-import { addLog, flushLog, loadLog, setPersist } from './logs'
-import patchProfile from './profile'
+import {
+	makeCommand,
+	registerCommands,
+	reply,
+	userArg,
+} from '../../../lib/commands'
+import {
+	currentUserId,
+	displayName,
+	getChannel,
+	guildIdOf,
+	isGuildOwner,
+	memberPermissions,
+	store,
+	voiceChannelId,
+	voiceStatesIn,
+} from '../../../lib/discord'
+import { addLog, flushLog, loadLog, setPersist } from '../../../lib/log'
+import patchProfile from '../../../lib/profile'
+import { registerSheetSwitch } from '../../../lib/sheet'
 import SettingsComponent from './settings'
 import { DefaultSettings, PERMISSIONS } from './shared'
-import { registerSheetSwitch } from './sheet'
 import { playNamed, setSoundModule } from './sound'
-import type { Command } from './commands'
+import type { VoiceState } from '../../../lib/discord'
 import type { Settings } from './shared'
-
-type VoiceState = {
-	userId: string
-	channelId?: string | null
-	oldChannelId?: string | null
-	guildId?: string | null
-}
-type Role = { permissions?: bigint | string | number }
-type User = { id: string; username?: string; globalName?: string }
-type Channel = { name?: string; guild_id?: string | null }
-
-// Stores are read lazily and defensively: not all of them are typed.
-const store = <T>(name: string) =>
-	(Stores as unknown as Record<string, T>)[name]
-
-const me = () =>
-	store<{ getCurrentUser(): User | undefined }>('UserStore')?.getCurrentUser()
-		?.id
-const myChannel = () =>
-	store<{ getVoiceChannelId(): string | null }>(
-		'SelectedChannelStore',
-	)?.getVoiceChannelId() ?? null
-const channelById = (id: string) =>
-	store<{ getChannel(id: string): Channel | undefined }>(
-		'ChannelStore',
-	)?.getChannel(id)
-const guildOfChannel = (id: string) => channelById(id)?.guild_id ?? undefined
-
-function nameOf(userId: string): string {
-	const user = store<{ getUser(id: string): User | undefined }>(
-		'UserStore',
-	)?.getUser(userId)
-	return user?.globalName || user?.username || userId
-}
-
-const asBig = (value: unknown): bigint => {
-	try {
-		return BigInt(value as never)
-	} catch {
-		return BigInt(0)
-	}
-}
 
 let readSettings: () => Settings = () => DefaultSettings
 let writeSettings: (value: Partial<Settings>) => Promise<void> = async () => {}
 
-/** Staff seen in the channel you are in, so a leave only fires for someone we flagged. */
+/** flagged people in `watching`, so leaves only fire for someone we flagged */
 const present = new Set<string>()
-/** The channel `present` belongs to. */
 let watching: string | null = null
+/** members we already logged as not loaded */
+const noMember = new Set<string>()
 
-function rolesOf(guildId: string): Record<string, Role> {
-	const roles = store<{
-		getRolesSnapshot?(id: string): Record<string, Role>
-		getRoles?(id: string): Record<string, Role>
-	}>('GuildRoleStore')
-	return roles?.getRolesSnapshot?.(guildId) ?? roles?.getRoles?.(guildId) ?? {}
-}
-
-/** Why someone counts as staff, or an empty string when they do not. */
+/** Why someone counts as staff, empty when they don't. */
 function staffReason(guildId: string, userId: string): string {
 	const s = readSettings()
+	if (isGuildOwner(guildId, userId))
+		return s.ownerPermission ? 'server owner' : ''
 
-	const guild = store<{
-		getGuild(id: string): { ownerId?: string } | undefined
-	}>('GuildStore')?.getGuild(guildId)
-	if (guild?.ownerId === userId) return s.ownerPermission ? 'server owner' : ''
-
-	const member = store<{
-		getMember(g: string, u: string): { roles?: string[] } | undefined
-	}>('GuildMemberStore')?.getMember(guildId, userId)
-	if (!member) {
-		// Members that are not loaded cannot be checked: this is the usual
-		// reason for a missed staff member in a big server.
+	const permissions = memberPermissions(guildId, userId)
+	if (permissions === null) {
+		// usual reason for missing someone in a big server
 		if (!noMember.has(userId)) {
 			noMember.add(userId)
 			addLog(
 				'warn',
 				'Member not loaded',
-				`${nameOf(userId)}: cannot check roles`,
+				`${displayName(userId)}: cannot check roles`,
 			)
 		}
 		return ''
 	}
 
-	const roles = rolesOf(guildId)
-	// The @everyone role has the same id as the guild.
-	let permissions = asBig(roles[guildId]?.permissions)
-	for (const roleId of member.roles ?? [])
-		permissions |= asBig(roles[roleId]?.permissions)
-
-	const hit: string[] = []
-	for (const permission of PERMISSIONS)
-		if (s[permission.key] && (permissions & permission.bit) !== BigInt(0))
-			hit.push(permission.label)
-	return hit.join(', ')
+	return PERMISSIONS.filter(
+		p => s[p.key] && (permissions & p.bit) !== BigInt(0),
+	)
+		.map(p => p.label)
+		.join(', ')
 }
 
-const noMember = new Set<string>()
-
-/** Should this person be reported, and why (or why not)? */
 function judge(
 	guildId: string,
 	userId: string,
@@ -136,11 +88,14 @@ function judge(
 		? { flag: true, why: reason }
 		: { flag: false, why: 'no staff permission' }
 }
-const shouldFlag = (guildId: string, userId: string) =>
-	judge(guildId, userId).flag
+
+const flagged = (guildId: string, channelId: string) =>
+	Object.keys(voiceStatesIn(channelId)).filter(
+		id => id !== currentUserId() && judge(guildId, id).flag,
+	)
 
 function describe(channelId: string): string {
-	const channel = channelById(channelId)
+	const channel = getChannel(channelId)
 	const guild = channel?.guild_id
 		? store<{ getGuild(id: string): { name?: string } | undefined }>(
 				'GuildStore',
@@ -170,9 +125,9 @@ function alert(text: string, variant: 'critical' | 'success', joined: boolean) {
 	}
 }
 
-/** Looks at everyone who is already in your channel. */
+/** Looks at everyone already in the channel. */
 function scanChannel(channelId: string, announce: boolean) {
-	const guildId = guildOfChannel(channelId)
+	const guildId = guildIdOf(channelId)
 	present.clear()
 	watching = channelId
 	if (!guildId)
@@ -182,18 +137,16 @@ function scanChannel(channelId: string, announce: boolean) {
 			'staff only exist in servers',
 		)
 
-	const states =
-		store<{
-			getVoiceStatesForChannel(id: string): Record<string, VoiceState>
-		}>('VoiceStateStore')?.getVoiceStatesForChannel(channelId) ?? {}
 	const found: string[] = []
-	const others = Object.keys(states).filter(id => id !== me())
+	const others = Object.keys(voiceStatesIn(channelId)).filter(
+		id => id !== currentUserId(),
+	)
 	for (const userId of others) {
 		const verdict = judge(guildId, userId)
 		if (!verdict.flag) continue
 		present.add(userId)
 		found.push(userId)
-		addLog('info', `Staff in channel: ${nameOf(userId)}`, verdict.why)
+		addLog('info', `Staff in channel: ${displayName(userId)}`, verdict.why)
 	}
 	addLog(
 		'info',
@@ -205,7 +158,7 @@ function scanChannel(channelId: string, announce: boolean) {
 	if (!readSettings().notifyAlreadyInVc)
 		return void addLog('info', 'Already-there alert skipped', 'switch is off')
 	const where = describe(channelId)
-	const who = found.map(id => nameOf(id)).join(', ')
+	const who = found.map(id => displayName(id)).join(', ')
 	alert(
 		found.length === 1
 			? `${who} is already here - ${where}`
@@ -217,15 +170,15 @@ function scanChannel(channelId: string, announce: boolean) {
 
 function handleUpdates(updates: VoiceState[]) {
 	if (!readSettings().enabled) return
-	const mine = me()
-	const channelId = myChannel()
+	const mine = currentUserId()
+	const channelId = voiceChannelId()
 	if (!mine || !channelId) {
 		if (watching) addLog('info', 'You left voice', 'stopped watching')
 		present.clear()
 		watching = null
 		return
 	}
-	const guildId = guildOfChannel(channelId)
+	const guildId = guildIdOf(channelId)
 	if (!guildId) return
 
 	// You joined or moved: start again from who is there.
@@ -244,21 +197,21 @@ function handleUpdates(updates: VoiceState[]) {
 			if (present.has(userId)) continue
 			const verdict = judge(guildId, userId)
 			if (!verdict.flag) {
-				addLog('info', `Joined, not staff: ${nameOf(userId)}`, verdict.why)
+				addLog('info', `Joined, not staff: ${displayName(userId)}`, verdict.why)
 				continue
 			}
 			present.add(userId)
-			addLog('info', `Staff joined: ${nameOf(userId)}`, verdict.why)
+			addLog('info', `Staff joined: ${displayName(userId)}`, verdict.why)
 			alert(
-				`${nameOf(userId)} joined - ${describe(channelId)}`,
+				`${displayName(userId)} joined - ${describe(channelId)}`,
 				'critical',
 				true,
 			)
 		} else if (left && present.delete(userId)) {
-			addLog('info', `Staff left: ${nameOf(userId)}`)
+			addLog('info', `Staff left: ${displayName(userId)}`)
 			const remaining = present.size
 			alert(
-				`${nameOf(userId)} left - ${describe(channelId)}${
+				`${displayName(userId)} left - ${describe(channelId)}${
 					remaining > 0
 						? ` - ${remaining} staff remaining`
 						: ' - No staff remaining'
@@ -270,11 +223,10 @@ function handleUpdates(updates: VoiceState[]) {
 	}
 }
 
-/** Sets the master switch; used by the voice sheet and the command. */
 function setEnabled(enabled: boolean): boolean {
 	writeSettings({ enabled })
 	if (enabled) {
-		const channelId = myChannel()
+		const channelId = voiceChannelId()
 		if (channelId) scanChannel(channelId, false)
 	} else {
 		present.clear()
@@ -283,7 +235,7 @@ function setEnabled(enabled: boolean): boolean {
 	return enabled
 }
 
-/** Adds or removes an id in one of the settings lists; returns true if now listed. */
+/** Returns true if the id is on the list now. */
 async function toggleInList(
 	key:
 		| 'trackedUsers'
@@ -297,15 +249,14 @@ async function toggleInList(
 	await writeSettings({
 		[key]: added ? [...list, id] : list.filter(entry => entry !== id),
 	} as Partial<Settings>)
-	// A changed list changes who counts.
-	const channelId = myChannel()
+	const channelId = voiceChannelId()
 	if (channelId) scanChannel(channelId, false)
 	return added
 }
 
 const userOption = { name: 'user', description: 'The user' }
 
-const commands: Command[] = [
+const commands = [
 	makeCommand(
 		'staffdetector',
 		'Turn Staff Detector on or off',
@@ -322,17 +273,11 @@ const commands: Command[] = [
 		'staff-here',
 		'List the staff in your voice channel',
 		(_args, ctx) => {
-			const channelId = myChannel()
+			const channelId = voiceChannelId()
 			if (!channelId) return reply(ctx, 'You are not in a voice channel.')
-			const guildId = guildOfChannel(channelId)
+			const guildId = guildIdOf(channelId)
 			if (!guildId) return reply(ctx, 'Staff only exist in servers.')
-			const states =
-				store<{
-					getVoiceStatesForChannel(id: string): Record<string, VoiceState>
-				}>('VoiceStateStore')?.getVoiceStatesForChannel(channelId) ?? {}
-			const names = Object.keys(states)
-				.filter(id => id !== me() && shouldFlag(guildId, id))
-				.map(id => nameOf(id))
+			const names = flagged(guildId, channelId).map(id => displayName(id))
 			reply(
 				ctx,
 				names.length
@@ -345,14 +290,14 @@ const commands: Command[] = [
 		'staff-track',
 		'Always flag a user, even without staff permissions',
 		(args, ctx) => {
-			const userId = args.find(arg => arg.name === 'user')?.value
+			const userId = userArg(args)
 			if (!userId) return reply(ctx, 'Pick a user.')
 			toggleInList('trackedUsers', userId).then(added =>
 				reply(
 					ctx,
 					added
-						? `${nameOf(userId)} is now tracked.`
-						: `${nameOf(userId)} is no longer tracked.`,
+						? `${displayName(userId)} is now tracked.`
+						: `${displayName(userId)} is no longer tracked.`,
 				),
 			)
 		},
@@ -362,14 +307,14 @@ const commands: Command[] = [
 		'staff-ignore',
 		'Never flag a user, whatever their permissions',
 		(args, ctx) => {
-			const userId = args.find(arg => arg.name === 'user')?.value
+			const userId = userArg(args)
 			if (!userId) return reply(ctx, 'Pick a user.')
 			toggleInList('ignoredUsers', userId).then(added =>
 				reply(
 					ctx,
 					added
-						? `${nameOf(userId)} is now ignored.`
-						: `${nameOf(userId)} is no longer ignored.`,
+						? `${displayName(userId)} is now ignored.`
+						: `${displayName(userId)} is no longer ignored.`,
 				),
 			)
 		},
@@ -385,8 +330,8 @@ const commands: Command[] = [
 					ctx,
 					'Set the server filter to a list mode in the plugin settings first.',
 				)
-			const channelId = myChannel()
-			const guildId = channelId ? guildOfChannel(channelId) : undefined
+			const channelId = voiceChannelId()
+			const guildId = channelId ? guildIdOf(channelId) : undefined
 			if (!guildId) return reply(ctx, 'Join a voice channel in a server first.')
 			toggleInList(
 				serverMode === 'include' ? 'serverIncludeIds' : 'serverExcludeIds',
@@ -431,13 +376,13 @@ export default plugin<{ jsonStorage: Settings }>({
 			}
 		}
 
-		// Storage loads asynchronously; look at the current channel once it has.
+		// look at the current channel once settings are loaded
 		const first = () => {
 			safe(begin)
 			return setTimeout(
 				() =>
 					safe(() => {
-						const channelId = myChannel()
+						const channelId = voiceChannelId()
 						if (channelId && readSettings().enabled)
 							scanChannel(channelId, true)
 					}),
@@ -473,12 +418,12 @@ export default plugin<{ jsonStorage: Settings }>({
 			patchProfile({
 				title: 'Staff Detector',
 				row: userId => {
-					if (userId === me()) return null
+					if (userId === currentUserId()) return null
 					const tracked = readSettings().trackedUsers.includes(userId)
 					return {
 						label: tracked
-							? `Tracking ${nameOf(userId)}`
-							: `Track ${nameOf(userId)}`,
+							? `Tracking ${displayName(userId)}`
+							: `Track ${displayName(userId)}`,
 						subLabel: tracked
 							? 'Tap to stop'
 							: 'Alert when this user joins your voice channel, even without staff permissions',
@@ -502,7 +447,7 @@ export default plugin<{ jsonStorage: Settings }>({
 			onFluxEventDispatched<{ voiceStates: VoiceState[] }>(
 				'VOICE_STATE_UPDATES',
 				payload => {
-					// Run after the stores handled the event.
+					// let the stores handle the event first
 					const updates = [...(payload.voiceStates ?? [])]
 					setTimeout(() => safe(() => handleUpdates(updates)), 0)
 					return payload
@@ -510,6 +455,7 @@ export default plugin<{ jsonStorage: Settings }>({
 			),
 			() => {
 				present.clear()
+				noMember.clear()
 				watching = null
 				setSoundModule(undefined)
 				flushLog()

@@ -1,30 +1,19 @@
-import * as fluxCommon from '@valenced/discord/common/flux'
-import { Stores } from '@valenced/discord/flux'
+import {
+	currentUserId,
+	dispatch,
+	store,
+	voiceChannelId,
+	voiceStatesIn,
+} from '../../../lib/discord'
 import { DefaultSettings, MAX_VOLUME } from './shared'
+import type { VoiceState } from '../../../lib/discord'
 import type { Settings } from './shared'
 
-type VoiceState = {
-	userId: string
-	channelId?: string | null
-	oldChannelId?: string | null
-}
 type Snapshot = { volume: number; mute: boolean }
 
 const CONTEXT = 'default'
-/** Discord can attach a joiner's audio a moment after the voice state arrives. */
+/** a joiner's audio can get attached a moment after their voice state */
 const REAPPLY_MS = 250
-
-const store = <T>(name: string) =>
-	(Stores as unknown as Record<string, T>)[name]
-
-const me = () =>
-	store<{ getCurrentUser(): { id: string } | undefined }>(
-		'UserStore',
-	)?.getCurrentUser()?.id
-const myChannel = () =>
-	store<{ getVoiceChannelId(): string | null }>(
-		'SelectedChannelStore',
-	)?.getVoiceChannelId() ?? null
 
 type MediaEngineStore = {
 	getLocalVolume?(userId: string, context?: string): number | undefined
@@ -62,26 +51,17 @@ const notify = () => {
 export const isolatedCount = () => isolated.length
 export const isIsolated = (userId: string) => isolated.includes(userId)
 
-/** Someone in your current voice channel, other than you. */
+/** Anyone but you in your current voice channel. */
 export function canIsolate(userId: string): boolean {
-	const channel = myChannel()
-	if (!channel || userId === me()) return false
-	const states =
-		store<{
-			getVoiceStatesForChannel(id: string): Record<string, VoiceState>
-		}>('VoiceStateStore')?.getVoiceStatesForChannel(channel) ?? {}
-	return userId in states
+	const channel = voiceChannelId()
+	if (!channel || userId === currentUserId()) return false
+	return userId in voiceStatesIn(channel)
 }
 
 function setLocal(userId: string, volume: number, mute: boolean) {
 	const level = Math.max(0, Math.min(MAX_VOLUME, Math.round(volume)))
-	const dispatcher = (
-		fluxCommon as unknown as {
-			Dispatcher: { dispatch(payload: object): unknown }
-		}
-	).Dispatcher
 	try {
-		dispatcher.dispatch({
+		dispatch({
 			type: 'AUDIO_SET_LOCAL_VOLUME',
 			context: CONTEXT,
 			userId,
@@ -89,14 +69,14 @@ function setLocal(userId: string, volume: number, mute: boolean) {
 		})
 	} catch {}
 	try {
-		dispatcher.dispatch({
+		dispatch({
 			type: 'AUDIO_SET_LOCAL_MUTE',
 			context: CONTEXT,
 			userId,
 			mute,
 		})
 	} catch {}
-	// Some builds only react to the engine itself.
+	// some builds only listen to the engine itself
 	try {
 		const media = engineStore()?.getMediaEngine?.()
 		media?.setLocalVolume?.(userId, level)
@@ -142,25 +122,18 @@ function attenuate(userId: string) {
 	}, REAPPLY_MS)
 }
 
-function usersInChannel(channel: string): string[] {
-	const states =
-		store<{
-			getVoiceStatesForChannel(id: string): Record<string, VoiceState>
-		}>('VoiceStateStore')?.getVoiceStatesForChannel(channel) ?? {}
-	return Object.keys(states)
-}
-
-/** Starts isolating this user, or adds them to the people already isolated. */
+/** Starts isolating, or adds the user to the ones already isolated. */
 export function isolate(userId: string): boolean {
-	const channel = myChannel()
-	if (!channel || userId === me() || isIsolated(userId)) return false
+	const channel = voiceChannelId()
+	const me = currentUserId()
+	if (!channel || userId === me || isIsolated(userId)) return false
 
 	if (channelId !== channel || isolated.length === 0) {
-		// Fresh start: everyone else in the channel goes quiet.
+		// fresh start, everyone else goes quiet
 		restoreAll()
 		channelId = channel
-		for (const other of usersInChannel(channel)) {
-			if (other === me() || other === userId) continue
+		for (const other of Object.keys(voiceStatesIn(channel))) {
+			if (other === me || other === userId) continue
 			remember(other)
 			attenuate(other)
 		}
@@ -178,7 +151,6 @@ export function stopIsolating(userId: string) {
 	if (!isIsolated(userId)) return
 	isolated = isolated.filter(id => id !== userId)
 	if (isolated.length === 0) return restoreAll()
-	// They are just another quiet person in the channel now.
 	attenuate(userId)
 	notify()
 }
@@ -201,19 +173,21 @@ export function restoreAll() {
 
 export function handleVoiceStates(updates: VoiceState[]) {
 	if (!channelId || isolated.length === 0) return
-	const mine = me()
+	const me = currentUserId()
 
 	for (const { userId, channelId: next } of updates) {
 		if (!userId) continue
 
-		// You left or switched channel: put every volume back.
-		if (userId === mine) {
+		// we left or switched: put every volume back
+		if (userId === me) {
 			if ((next ?? null) !== channelId) return restoreAll()
 			continue
 		}
 
 		if (next === channelId) {
-			if (isIsolated(userId)) continue
+			// Mute, deafen etc. also come through here. Anyone we already
+			// handled stays as they are, only real joiners get picked up.
+			if (originals.has(userId)) continue
 			remember(userId)
 			if (readSettings().autoIsolateNewJoiners) {
 				isolated.push(userId)
@@ -223,7 +197,7 @@ export function handleVoiceStates(updates: VoiceState[]) {
 			continue
 		}
 
-		// Someone left or moved away: give their volume back.
+		// left or moved away, give the volume back
 		if (isIsolated(userId)) {
 			isolated = isolated.filter(id => id !== userId)
 			restore(userId)

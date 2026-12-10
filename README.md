@@ -7,12 +7,12 @@ This repository is also a plugin repository: every push to `main` builds new plu
 
 | Plugin | Version | What it does |
 | --- | --- | --- |
-| [Rejoin Voice](plugins/rejoin-voice) | 1.0.10 | Puts you back into your voice channel after the app reloads. |
-| [Leash Yourself](plugins/leash-yourself) | 1.3.0 | Leash yourself to another user and get pulled into their voice channel. Port of the Vencord plugin by Mr_PanoZzz. |
-| [Auto Cam Off](plugins/auto-cam-off) | 1.4.0 | Turns your camera off when staff, anyone, or users you pick join your voice channel. Port of the Vencord plugin by Kurtzon. |
-| [Anti Move Deco](plugins/anti-move-deco) | 1.2.1 | Puts you back into your voice channel if you get moved or disconnected. Port of the Nightcord plugin. |
-| [Voice Isolator](plugins/voice-isolator) | 1.0.0 | Hear chosen people clearly in a noisy voice channel: they get louder, everyone else gets quieter. Port of the Nightcord plugin. |
-| [Staff Detector](plugins/staff-detector) | 1.0.0 | Alerts you when server staff join or leave your voice channel. Port of the plugin by irritably and zFrxncesck1. |
+| [Rejoin Voice](plugins/rejoin-voice) | 1.2.3 | Puts you back into your voice channel after the app reloads. |
+| [Leash Yourself](plugins/leash-yourself) | 1.3.2 | Leash yourself to another user and get pulled into their voice channel. Port of the Vencord plugin by Mr_PanoZzz. |
+| [Auto Cam Off](plugins/auto-cam-off) | 1.4.2 | Turns your camera off when staff, anyone, or users you pick join your voice channel. Port of the Vencord plugin by Kurtzon. |
+| [Anti Move Deco](plugins/anti-move-deco) | 1.2.3 | Puts you back into your voice channel if you get moved or disconnected. Port of the Nightcord plugin. |
+| [Voice Isolator](plugins/voice-isolator) | 1.0.2 | Hear chosen people clearly in a noisy voice channel: they get louder, everyone else gets quieter. Port of the Nightcord plugin. |
+| [Staff Detector](plugins/staff-detector) | 1.1.2 | Alerts you when server staff join or leave your voice channel. Port of the plugin by irritably and zFrxncesck1. |
 
 ## Install
 
@@ -27,6 +27,7 @@ The index appears after the first release run finishes and GitHub Pages is switc
 ## Layout
 
 ```
+├── lib/                    # Code shared by the plugins, bundled into each one
 ├── plugins/
 │   ├── rejoin-voice/       # JS-only: manifest.json, tsconfig.json, js/index.ts
 │   ├── leash-yourself/     # JS-only: manifest.json, tsconfig.json, js/index.ts

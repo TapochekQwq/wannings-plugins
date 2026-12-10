@@ -9,7 +9,7 @@ const TARGET = 'UserProfileApplicationRoleConnectionsCard'
 
 export interface ProfileCardOptions {
 	title: string
-	/** The row for this user, or null for no card. Read on every render. */
+	/** null hides the card. Called on every render. */
 	row(userId: string): { label: string; subLabel: string } | null
 	press(userId: string): Promise<unknown>
 	reportError(error: unknown): void
@@ -21,7 +21,7 @@ const WRAPPERS = new Set(
 	),
 )
 
-/** Function, class, or memo/forwardRef/lazy wrapper. Anything else breaks the profile. */
+// Rendering anything that isn't a component takes the whole profile down.
 function isComponent(value: unknown): boolean {
 	if (typeof value === 'function') return true
 	return (
@@ -86,7 +86,7 @@ function Card({
 
 type GuardProps = { children: React.ReactNode; report(error: unknown): void }
 
-/** Built on first render: React binds late, so no top-level `extends React.Component`. */
+// Created lazily, React.Component isn't there yet when the script loads.
 let guardClass: React.ComponentType<GuardProps> | undefined
 function getGuard(): React.ComponentType<GuardProps> {
 	if (!guardClass) {
@@ -108,7 +108,7 @@ function getGuard(): React.ComponentType<GuardProps> {
 	return guardClass
 }
 
-/** Adds a card after the connections card of user profiles. Returns the cleanup. */
+/** Adds a card under the connections card in user profiles. */
 export default function patchProfile(options: ProfileCardOptions): () => void {
 	const patches: Array<() => void> = []
 	let lastProps: any

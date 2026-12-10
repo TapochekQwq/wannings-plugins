@@ -1,6 +1,12 @@
-import { ToastActionCreators } from '@valenced/discord/actions'
-import { onFluxEventDispatched, Stores } from '@valenced/discord/flux'
-import { makeCommand, registerCommands, reply } from './commands'
+import { onFluxEventDispatched } from '@valenced/discord/flux'
+import {
+	makeCommand,
+	registerCommands,
+	reply,
+	userArg,
+} from '../../../lib/commands'
+import { displayName, showToast } from '../../../lib/discord'
+import patchProfile from '../../../lib/profile'
 import {
 	bindSettings,
 	canIsolate,
@@ -11,48 +17,30 @@ import {
 	restoreAll,
 	toggle,
 } from './engine'
-import patchProfile from './profile'
 import SettingsComponent from './settings'
 import { DefaultSettings } from './shared'
-import type { Command } from './commands'
+import type { ToastVariant, VoiceState } from '../../../lib/discord'
 import type { Settings } from './shared'
 
-type VoiceState = {
-	userId: string
-	channelId?: string | null
-	oldChannelId?: string | null
-}
-type User = { username?: string; globalName?: string }
+const toast = (text: string, variant: ToastVariant) =>
+	showToast('voice-isolator', text, variant)
 
-const nameOf = (userId: string) => {
-	const user = (
-		Stores as unknown as Record<
-			string,
-			{ getUser(id: string): User | undefined }
-		>
-	).UserStore?.getUser(userId)
-	return user?.globalName || user?.username || userId
-}
-
-const toast = (text: string, variant: 'default' | 'success' | 'critical') =>
-	ToastActionCreators.open(`voice-isolator-${Date.now()}`, { text, variant })
-
-/** Isolates or un-isolates a user; returns the sentence to show. */
+/** Returns the message to show. */
 function toggleUser(userId: string): string {
 	if (!isIsolated(userId) && !canIsolate(userId))
 		return 'That person has to be in your voice channel.'
 	const on = toggle(userId)
 	return on
-		? `Isolating ${nameOf(userId)}.`
-		: `Stopped isolating ${nameOf(userId)}.`
+		? `Isolating ${displayName(userId)}.`
+		: `Stopped isolating ${displayName(userId)}.`
 }
 
-const commands: Command[] = [
+const commands = [
 	makeCommand(
 		'isolate',
 		'Isolate a user in your voice channel, or stop isolating them',
 		(args, ctx) => {
-			const userId = args.find(arg => arg.name === 'user')?.value
+			const userId = userArg(args)
 			if (!userId) return reply(ctx, 'Pick a user.')
 			reply(ctx, toggleUser(userId))
 		},
@@ -94,8 +82,8 @@ export default plugin<{ jsonStorage: Settings }>({
 					if (!active && !canIsolate(userId)) return null
 					return {
 						label: active
-							? `Stop isolating ${nameOf(userId)}`
-							: `Isolate ${nameOf(userId)}`,
+							? `Stop isolating ${displayName(userId)}`
+							: `Isolate ${displayName(userId)}`,
 						subLabel: active
 							? 'Tap to stop'
 							: 'Hear this person clearly and lower everyone else',
@@ -110,7 +98,7 @@ export default plugin<{ jsonStorage: Settings }>({
 			onFluxEventDispatched<{ voiceStates: VoiceState[] }>(
 				'VOICE_STATE_UPDATES',
 				payload => {
-					// Run after the stores handled the event.
+					// let the stores handle the event first
 					const updates = [...(payload.voiceStates ?? [])]
 					setTimeout(() => safe(() => handleVoiceStates(updates)), 0)
 					return payload
@@ -123,7 +111,7 @@ export default plugin<{ jsonStorage: Settings }>({
 					return payload
 				},
 			),
-			// Turning the plugin off must never leave anyone muted.
+			// never leave anyone muted after the plugin stops
 			() => restoreAll(),
 		)
 	},
