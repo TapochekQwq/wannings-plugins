@@ -293,7 +293,7 @@
       ],
       "icon": "VoiceNormalIcon",
       "channels": {
-        "latest": "1.2.1"
+        "latest": "1.2.2"
       },
       "versions": {
         "1.0.10": {
@@ -469,6 +469,19 @@
           "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.rejoin-voice@1.2.1.zip",
           "sha256": "56003cbf41635d4ebc21653d206241784370e08b9f25158d3c23af86d46fe90c",
           "size": 4967,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.2.2": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.rejoin-voice@1.2.2.zip",
+          "sha256": "1d2ed5d95b6583052ec82c01c88371f5f86c4b71304de0f70b5bd18cc61ee9a7",
+          "size": 5152,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
