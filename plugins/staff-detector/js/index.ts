@@ -4,10 +4,12 @@ import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
 import { Vibration } from 'react-native'
 import { makeCommand, registerCommands, reply } from './commands'
+import { addLog, flushLog, loadLog, setPersist } from './logs'
 import patchProfile from './profile'
 import SettingsComponent from './settings'
 import { DefaultSettings, PERMISSIONS } from './shared'
 import { registerSheetSwitch } from './sheet'
+import { playNamed, setSoundModule } from './sound'
 import type { Command } from './commands'
 import type { Settings } from './shared'
 
@@ -55,7 +57,6 @@ const asBig = (value: unknown): bigint => {
 
 let readSettings: () => Settings = () => DefaultSettings
 let writeSettings: (value: Partial<Settings>) => Promise<void> = async () => {}
-let sounds: { playSound?: (name: string) => unknown } | undefined
 
 /** Staff seen in the channel you are in, so a leave only fires for someone we flagged. */
 const present = new Set<string>()
@@ -70,18 +71,31 @@ function rolesOf(guildId: string): Record<string, Role> {
 	return roles?.getRolesSnapshot?.(guildId) ?? roles?.getRoles?.(guildId) ?? {}
 }
 
-function hasStaffPermission(guildId: string, userId: string): boolean {
+/** Why someone counts as staff, or an empty string when they do not. */
+function staffReason(guildId: string, userId: string): string {
 	const s = readSettings()
 
 	const guild = store<{
 		getGuild(id: string): { ownerId?: string } | undefined
 	}>('GuildStore')?.getGuild(guildId)
-	if (guild?.ownerId === userId) return s.ownerPermission
+	if (guild?.ownerId === userId) return s.ownerPermission ? 'server owner' : ''
 
 	const member = store<{
 		getMember(g: string, u: string): { roles?: string[] } | undefined
 	}>('GuildMemberStore')?.getMember(guildId, userId)
-	if (!member) return false
+	if (!member) {
+		// Members that are not loaded cannot be checked: this is the usual
+		// reason for a missed staff member in a big server.
+		if (!noMember.has(userId)) {
+			noMember.add(userId)
+			addLog(
+				'warn',
+				'Member not loaded',
+				`${nameOf(userId)}: cannot check roles`,
+			)
+		}
+		return ''
+	}
 
 	const roles = rolesOf(guildId)
 	// The @everyone role has the same id as the guild.
@@ -89,27 +103,41 @@ function hasStaffPermission(guildId: string, userId: string): boolean {
 	for (const roleId of member.roles ?? [])
 		permissions |= asBig(roles[roleId]?.permissions)
 
-	let watched = BigInt(0)
+	const hit: string[] = []
 	for (const permission of PERMISSIONS)
-		if (s[permission.key]) watched |= permission.bit
-	return (permissions & watched) !== BigInt(0)
+		if (s[permission.key] && (permissions & permission.bit) !== BigInt(0))
+			hit.push(permission.label)
+	return hit.join(', ')
 }
 
-/** Should this person be reported? Follows the filters of the settings. */
-function shouldFlag(guildId: string, userId: string): boolean {
+const noMember = new Set<string>()
+
+/** Should this person be reported, and why (or why not)? */
+function judge(
+	guildId: string,
+	userId: string,
+): { flag: boolean; why: string } {
 	const s = readSettings()
-	if (s.ignoredUsers.includes(userId)) return false
+	if (s.ignoredUsers.includes(userId)) return { flag: false, why: 'ignored' }
 
 	const tracked = s.trackedUsers.includes(userId)
-	if (s.onlyTracked) return tracked
+	const byTrack = { flag: tracked, why: tracked ? 'tracked' : 'filtered out' }
+	if (s.onlyTracked)
+		return tracked ? byTrack : { flag: false, why: 'only tracked users' }
 
 	if (s.serverMode === 'include' && !s.serverIncludeIds.includes(guildId))
-		return tracked
+		return tracked ? byTrack : { flag: false, why: 'server not on the list' }
 	if (s.serverMode === 'exclude' && s.serverExcludeIds.includes(guildId))
-		return tracked
+		return tracked ? byTrack : { flag: false, why: 'server is excluded' }
 
-	return tracked || hasStaffPermission(guildId, userId)
+	if (tracked) return byTrack
+	const reason = staffReason(guildId, userId)
+	return reason
+		? { flag: true, why: reason }
+		: { flag: false, why: 'no staff permission' }
 }
+const shouldFlag = (guildId: string, userId: string) =>
+	judge(guildId, userId).flag
 
 function describe(channelId: string): string {
 	const channel = channelById(channelId)
@@ -122,21 +150,23 @@ function describe(channelId: string): string {
 	return channel?.name ? `#${channel.name}` : ''
 }
 
-function playSound(name: string) {
-	try {
-		sounds?.playSound?.(name)
-	} catch {}
-}
-
 function alert(text: string, variant: 'critical' | 'success', joined: boolean) {
 	const s = readSettings()
+	addLog(joined ? 'warn' : 'info', 'Alert', text)
 	if (s.toasts)
 		ToastActionCreators.open(`staff-detector-${Date.now()}`, { text, variant })
-	if (s.sound) playSound(joined ? 'user_join' : 'user_leave')
+	if (s.sound)
+		void playNamed(
+			joined ? s.joinSound : s.leaveSound,
+			joined ? 'staff joined' : 'staff left',
+		)
+	else addLog('info', 'Sound off', 'the sound switch is off in the settings')
 	if (s.vibrate) {
 		try {
 			Vibration.vibrate(joined ? [0, 120, 80, 120] : 60)
-		} catch {}
+		} catch (e) {
+			addLog('warn', 'Vibration failed', String(e))
+		}
 	}
 }
 
@@ -145,20 +175,35 @@ function scanChannel(channelId: string, announce: boolean) {
 	const guildId = guildOfChannel(channelId)
 	present.clear()
 	watching = channelId
-	if (!guildId) return
+	if (!guildId)
+		return void addLog(
+			'info',
+			'Not a server channel',
+			'staff only exist in servers',
+		)
 
 	const states =
 		store<{
 			getVoiceStatesForChannel(id: string): Record<string, VoiceState>
 		}>('VoiceStateStore')?.getVoiceStatesForChannel(channelId) ?? {}
 	const found: string[] = []
-	for (const userId of Object.keys(states)) {
-		if (userId === me() || !shouldFlag(guildId, userId)) continue
+	const others = Object.keys(states).filter(id => id !== me())
+	for (const userId of others) {
+		const verdict = judge(guildId, userId)
+		if (!verdict.flag) continue
 		present.add(userId)
 		found.push(userId)
+		addLog('info', `Staff in channel: ${nameOf(userId)}`, verdict.why)
 	}
+	addLog(
+		'info',
+		`Scanned ${describe(channelId) || channelId}`,
+		`${others.length} others in voice, ${found.length} staff, announce=${announce}`,
+	)
 
-	if (!announce || !found.length || !readSettings().notifyAlreadyInVc) return
+	if (!announce || !found.length) return
+	if (!readSettings().notifyAlreadyInVc)
+		return void addLog('info', 'Already-there alert skipped', 'switch is off')
 	const where = describe(channelId)
 	const who = found.map(id => nameOf(id)).join(', ')
 	alert(
@@ -175,6 +220,7 @@ function handleUpdates(updates: VoiceState[]) {
 	const mine = me()
 	const channelId = myChannel()
 	if (!mine || !channelId) {
+		if (watching) addLog('info', 'You left voice', 'stopped watching')
 		present.clear()
 		watching = null
 		return
@@ -195,14 +241,21 @@ function handleUpdates(updates: VoiceState[]) {
 		const left = oldChannelId === channelId && next !== channelId
 
 		if (entered) {
-			if (present.has(userId) || !shouldFlag(guildId, userId)) continue
+			if (present.has(userId)) continue
+			const verdict = judge(guildId, userId)
+			if (!verdict.flag) {
+				addLog('info', `Joined, not staff: ${nameOf(userId)}`, verdict.why)
+				continue
+			}
 			present.add(userId)
+			addLog('info', `Staff joined: ${nameOf(userId)}`, verdict.why)
 			alert(
 				`${nameOf(userId)} joined - ${describe(channelId)}`,
 				'critical',
 				true,
 			)
 		} else if (left && present.delete(userId)) {
+			addLog('info', `Staff left: ${nameOf(userId)}`)
 			const remaining = present.size
 			alert(
 				`${nameOf(userId)} left - ${describe(channelId)}${
@@ -359,6 +412,17 @@ export default plugin<{ jsonStorage: Settings }>({
 		readSettings = () => ({ ...DefaultSettings, ...jsonStorage.cache })
 		writeSettings = value => jsonStorage.set(value)
 
+		const begin = () => {
+			loadLog(readSettings().log)
+			setPersist(entries => void jsonStorage.set({ log: entries }))
+			const st = readSettings()
+			addLog(
+				'info',
+				'Session started',
+				`${st.enabled ? 'on' : 'off'}, sound ${st.sound ? `${st.joinSound}/${st.leaveSound}` : 'off'}, toast ${st.toasts ? 'on' : 'off'}, mode ${st.serverMode}`,
+			)
+		}
+
 		const safe = (fn: () => void) => {
 			try {
 				fn()
@@ -368,8 +432,9 @@ export default plugin<{ jsonStorage: Settings }>({
 		}
 
 		// Storage loads asynchronously; look at the current channel once it has.
-		const first = () =>
-			setTimeout(
+		const first = () => {
+			safe(begin)
+			return setTimeout(
 				() =>
 					safe(() => {
 						const channelId = myChannel()
@@ -378,6 +443,7 @@ export default plugin<{ jsonStorage: Settings }>({
 					}),
 				1000,
 			)
+		}
 		if (jsonStorage.loaded) first()
 		else
 			jsonStorage
@@ -429,7 +495,8 @@ export default plugin<{ jsonStorage: Settings }>({
 					playSound?: (name: string) => unknown
 				}>('createSound', 'createSoundForPack', 'playSound'),
 				module => {
-					sounds = module
+					setSoundModule(module)
+					addLog('ok', 'Sound module found', 'on load')
 				},
 			),
 			onFluxEventDispatched<{ voiceStates: VoiceState[] }>(
@@ -444,7 +511,9 @@ export default plugin<{ jsonStorage: Settings }>({
 			() => {
 				present.clear()
 				watching = null
-				sounds = undefined
+				setSoundModule(undefined)
+				flushLog()
+				setPersist(undefined)
 				readSettings = () => DefaultSettings
 				writeSettings = async () => {}
 			},

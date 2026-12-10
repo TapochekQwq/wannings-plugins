@@ -1,3 +1,15 @@
+export type LogLevel = 'info' | 'ok' | 'warn' | 'error'
+
+export interface LogEntry {
+	/** When it happened, ms since epoch. */
+	t: number
+	/** Session id: the start time of the run that wrote the entry. */
+	s: number
+	level: LogLevel
+	text: string
+	detail?: string
+}
+
 export type ServerMode = 'all' | 'include' | 'exclude'
 
 export interface Settings {
@@ -6,6 +18,12 @@ export interface Settings {
 	toasts: boolean
 	/** Play one of Discord's own voice sounds on join and leave. */
 	sound: boolean
+	/** Name of Discord's sound played when staff join (or are already there). */
+	joinSound: string
+	/** Name of Discord's sound played when staff leave. */
+	leaveSound: string
+	/** Detailed log, kept across reloads. */
+	log: LogEntry[]
 	vibrate: boolean
 	/** Alert when staff are already there as you join. */
 	notifyAlreadyInVc: boolean
@@ -42,6 +60,9 @@ export const DefaultSettings: Settings = {
 	enabled: true,
 	toasts: true,
 	sound: true,
+	joinSound: 'user_join',
+	leaveSound: 'user_leave',
+	log: [],
 	vibrate: true,
 	notifyAlreadyInVc: true,
 
@@ -100,3 +121,32 @@ export const NEXT_SERVER_MODE: Record<ServerMode, ServerMode> = {
 	include: 'exclude',
 	exclude: 'all',
 }
+
+/** Discord's own sounds. Not every build has all of them; the test button tells. */
+export const SOUNDS: Array<{ id: string; label: string }> = [
+	{ id: 'user_join', label: 'User join' },
+	{ id: 'user_leave', label: 'User leave' },
+	{ id: 'user_moved', label: 'User moved' },
+	{ id: 'discodo', label: 'Discodo' },
+	{ id: 'reconnect', label: 'Reconnect' },
+	{ id: 'disconnect', label: 'Disconnect' },
+	{ id: 'mute', label: 'Mute' },
+	{ id: 'unmute', label: 'Unmute' },
+	{ id: 'deafen', label: 'Deafen' },
+	{ id: 'undeafen', label: 'Undeafen' },
+	{ id: 'ptt_start', label: 'Push to talk start' },
+	{ id: 'ptt_stop', label: 'Push to talk stop' },
+	{ id: 'call_ringing', label: 'Call ringing' },
+	{ id: 'call_calling', label: 'Call calling' },
+	{ id: 'stream_started', label: 'Stream started' },
+	{ id: 'stream_ended', label: 'Stream ended' },
+	{ id: 'stream_user_joined', label: 'Stream viewer joined' },
+	{ id: 'stream_user_left', label: 'Stream viewer left' },
+	{ id: 'activity_launch', label: 'Activity launch' },
+	{ id: 'activity_end', label: 'Activity end' },
+	{ id: 'activity_user_join', label: 'Activity user join' },
+	{ id: 'activity_user_left', label: 'Activity user left' },
+]
+
+export const soundLabel = (id: string) =>
+	SOUNDS.find(s => s.id === id)?.label ?? id

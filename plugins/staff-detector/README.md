@@ -29,6 +29,16 @@ Port of the StaffDetector plugin by irritably and zFrxncesck1.
 - Users: tracked users, only tracked users, ignored users. Tap a row to clear its list.
 - Who counts as staff: server owner and the 12 permissions of the original.
 
+## Sounds and test
+
+- Pick the sound for **join** and for **leave** separately in the settings (Discord's own sounds). Tapping a sound plays it as a preview.
+- **Test** group: play the join or leave sound alone, or run a full test alert (toast, sound, vibration as set). The test sounds play even when the sound switch is off.
+- If a sound does not play, the log says why (sound module missing, or the error Discord returned).
+
+## Log
+
+The settings end with a log kept across reloads (last 200 entries): who was scanned and why they count as staff (or why not), every alert, sound results, members that are not loaded (cannot be checked). **Copy log** puts it on the clipboard as plain text.
+
 ## Not in this port
 
 - The red highlight of staff names in the voice list (it patches the desktop interface).
