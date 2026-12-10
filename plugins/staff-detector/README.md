@@ -31,8 +31,9 @@ Port of the StaffDetector plugin by irritably and zFrxncesck1.
 
 ## Sounds and test
 
-- Pick the sound for **join** and for **leave** separately in the settings (Discord's own sounds). Tapping a sound plays it as a preview.
-- **Test** group: play the join or leave sound alone, or run a full test alert (toast, sound, vibration as set). The test sounds play even when the sound switch is off.
+- Pick the sound for **join** and for **leave** separately (tap the row, then a sound; it plays as a preview). Discord's own sounds only; Discodo and the activity sounds are left out.
+- **Test join alert** and **Test leave alert** run a full alert (toast, sound, vibration as set); the sound plays even when the sound switch is off.
+- Settings are compact: filters, staff permissions and the log are collapsed rows that open when tapped.
 - If a sound does not play, the log says why (sound module missing, or the error Discord returned).
 
 ## Log

@@ -9,7 +9,7 @@
 		"Claude (https://www.anthropic.com/claude)",
 		"coder.gg (https://github.com/il1ll \"Voice sheet switch, from Fake Mute & Deafen\")"
 	],
-	"version": "1.1.0",
+	"version": "1.1.1",
 	"icon": "VoiceNormalIcon",
 	"dependencies": {
 		"valenced.api": {

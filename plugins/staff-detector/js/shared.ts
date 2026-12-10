@@ -127,7 +127,6 @@ export const SOUNDS: Array<{ id: string; label: string }> = [
 	{ id: 'user_join', label: 'User join' },
 	{ id: 'user_leave', label: 'User leave' },
 	{ id: 'user_moved', label: 'User moved' },
-	{ id: 'discodo', label: 'Discodo' },
 	{ id: 'reconnect', label: 'Reconnect' },
 	{ id: 'disconnect', label: 'Disconnect' },
 	{ id: 'mute', label: 'Mute' },
@@ -142,11 +141,10 @@ export const SOUNDS: Array<{ id: string; label: string }> = [
 	{ id: 'stream_ended', label: 'Stream ended' },
 	{ id: 'stream_user_joined', label: 'Stream viewer joined' },
 	{ id: 'stream_user_left', label: 'Stream viewer left' },
-	{ id: 'activity_launch', label: 'Activity launch' },
-	{ id: 'activity_end', label: 'Activity end' },
-	{ id: 'activity_user_join', label: 'Activity user join' },
-	{ id: 'activity_user_left', label: 'Activity user left' },
 ]
+
+/** Sounds that crash or are not wanted, also when an old setting still names one. */
+export const isKnownSound = (id: string) => SOUNDS.some(s => s.id === id)
 
 export const soundLabel = (id: string) =>
 	SOUNDS.find(s => s.id === id)?.label ?? id
