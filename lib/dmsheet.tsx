@@ -2,7 +2,7 @@ import { getAssetIdByName } from '@valenced/assets'
 import { ActionSheetActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
 import { getModules } from '@valenced/modules/finders'
-import { withName } from '@valenced/modules/finders/filters'
+import { withName, withProps } from '@valenced/modules/finders/filters'
 import { instead, before as patchBefore } from '@valenced/patcher'
 import { cloneElement, createElement, isValidElement } from 'react'
 import { displayName, getChannel } from './discord'
@@ -248,34 +248,70 @@ export function registerDmSheetRow(options: DmSheetOptions): () => void {
 		)
 	}
 
-	try {
-		cleanups.push(
-			// lazily opened sheets never hit the name finder, wrap the import promise
-			patchBefore(ActionSheetActionCreators, 'openLazy', args => {
-				const [promise, key, context] = args
-				if (
-					!active ||
-					typeof (promise as Promise<unknown> | undefined)?.then !==
-						'function' ||
-					typeof key !== 'string' ||
-					SKIPPED.test(key) ||
-					!DIRECT_SHEET.test(key)
-				)
-					return args
-				const ctx = (context ?? {}) as Context
-				args[0] = (promise as Promise<Namespace>).then(module =>
-					active && typeof module?.default === 'function'
-						? { ...module, default: wrapSheet(module.default, key, ctx) }
-						: module,
-				) as typeof promise
-				return args
-			}),
-			watchSheet('ChannelLongPressActionSheet', 'ChannelLongPressActionSheet'),
-			watchSheet('DMListLongPressActionSheet', 'DMListLongPressActionSheet'),
+	// lazily opened sheets never hit the name finder, wrap the import promise
+	const wrapLazy = (args: unknown[]) => {
+		const [promise, key, context] = args
+		if (
+			!active ||
+			typeof (promise as Promise<unknown> | undefined)?.then !== 'function' ||
+			typeof key !== 'string' ||
+			SKIPPED.test(key) ||
+			!DIRECT_SHEET.test(key)
 		)
-	} catch (error) {
-		options.reportError(error)
+			return args
+		const ctx = (context ?? {}) as Context
+		args[0] = (promise as Promise<Namespace>).then(module =>
+			active && typeof module?.default === 'function'
+				? { ...module, default: wrapSheet(module.default, key, ctx) }
+				: module,
+		) as unknown
+		return args
 	}
+
+	// Each step is on its own: on newer builds the action creators object is a
+	// proxy that can't be patched, and that must not take the other hooks down.
+	const step = (fn: () => void) => {
+		try {
+			fn()
+		} catch (error) {
+			options.reportError(error)
+		}
+	}
+
+	step(() => {
+		try {
+			cleanups.push(
+				patchBefore(ActionSheetActionCreators, 'openLazy', wrapLazy as never),
+			)
+		} catch {
+			// fall back to the module that actually holds openLazy
+			cleanups.push(
+				getModules(withProps('openLazy'), exports => {
+					try {
+						cleanups.push(
+							patchBefore(
+								exports as typeof ActionSheetActionCreators,
+								'openLazy',
+								wrapLazy as never,
+							),
+						)
+					} catch {
+						// name finders below still cover non-lazy sheets
+					}
+				}),
+			)
+		}
+	})
+	step(() =>
+		cleanups.push(
+			watchSheet('ChannelLongPressActionSheet', 'ChannelLongPressActionSheet'),
+		),
+	)
+	step(() =>
+		cleanups.push(
+			watchSheet('DMListLongPressActionSheet', 'DMListLongPressActionSheet'),
+		),
+	)
 
 	return () => {
 		active = false
