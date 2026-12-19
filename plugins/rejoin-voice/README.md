@@ -4,6 +4,7 @@ Puts you back into your voice channel after the app reloads, for example after R
 
 The plugin remembers your voice channel while you are connected. After the app starts, it joins that channel again.
 It does not rejoin when you left the channel yourself, or when the last confirmation is older than 5 minutes.
+Only voice this device itself was connected to counts. If you were in voice on another device (for example your PC) while the app restarted here, it does not join you.
 
 Turn the plugin off in Valenced, or use the switch in the plugin settings, to stop rejoining.
 

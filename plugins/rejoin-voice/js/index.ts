@@ -267,8 +267,7 @@ export default plugin<{ jsonStorage: Settings }>({
 			const s = read()
 			if (!s.enabled || !s.channelId) return ''
 			if (Date.now() - s.lastSeen <= MAX_AGE_MS) return s.channelId
-			// too old for the timestamp, but the server still shows us there
-			return serverChannelId() === s.channelId ? s.channelId : ''
+			return ''
 		}
 
 		const arm = () => {
@@ -279,7 +278,14 @@ export default plugin<{ jsonStorage: Settings }>({
 
 			const saved = read()
 			const server = serverChannelId()
-			restoring = Boolean(saved.enabled && saved.channelId)
+			// Only this device counts: the timestamp is refreshed while this client
+			// itself sits in the channel, so a stale one means another device
+			// (e.g. the PC) was the one in voice.
+			restoring = Boolean(
+				saved.enabled &&
+					saved.channelId &&
+					Date.now() - saved.lastSeen <= MAX_AGE_MS,
+			)
 			loadLog(saved.log)
 			setPersist(entries => write({ log: entries }))
 
@@ -502,16 +508,10 @@ export default plugin<{ jsonStorage: Settings }>({
 			if (!read().enabled) return
 
 			if (next) {
-				// While restoring only the saved channel may be saved again, a
-				// stale or foreign state must not change what we rejoin.
-				const saved = read().channelId
-				if (!restoring || next === saved) remember(next)
-				else
-					trace(
-						'info',
-						'Ignored server state',
-						`${name(next)}, still restoring ${name(saved)}`,
-					)
+				// The server also reports voice joined from other devices (your PC).
+				// Only remember a channel this client is connected to itself,
+				// otherwise a restart would pull this device into the call.
+				if (voiceChannelId() === next) remember(next)
 			} else if (
 				state.oldChannelId &&
 				!restoring &&
