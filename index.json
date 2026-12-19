@@ -121,7 +121,7 @@
       ],
       "icon": "VoiceNormalIcon",
       "channels": {
-        "latest": "1.4.2"
+        "latest": "1.4.3"
       },
       "versions": {
         "1.0.0": {
@@ -240,6 +240,19 @@
               "version": "*"
             }
           }
+        },
+        "1.4.3": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.auto-cam-off@1.4.3.zip",
+          "sha256": "c82ddefc10f740ec8f035613238fbf8468d22e7afa04578e0027a8420d6ce749",
+          "size": 6781,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
         }
       }
     },
@@ -253,7 +266,7 @@
       ],
       "icon": "VoiceNormalIcon",
       "channels": {
-        "latest": "1.3.2"
+        "latest": "1.3.3"
       },
       "versions": {
         "1.2.0": {
@@ -312,6 +325,19 @@
           "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.leash-yourself@1.3.2.zip",
           "sha256": "f38ddd06a71537ea4eea3b3bc40f6a6fda665b172d6c709accca14f75663ca9c",
           "size": 6609,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.3.3": {
+          "url": "https://tapochekqwq.github.io/wannings-plugins/pool/tapochekqwq.leash-yourself@1.3.3.zip",
+          "sha256": "c75d3c172d5c3c30bac9ea004e2470b0745745d4a51b13d508d779ddef134b02",
+          "size": 6113,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
