@@ -1,6 +1,6 @@
 # Leash Yourself for Valenced
 
-Leash yourself to another user and get pulled into their voice channel.
+Leash yourself to another user and get pulled into their voice channel. AKA Follow user.
 Port of the Vencord plugin Leash Yourself by Mr_PanoZzz.
 
 ## Profile and DM
